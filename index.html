@@ -562,6 +562,8 @@ body{padding:0!important;margin:0;overflow:hidden;background-attachment:scroll}
 .modal:not(.evmodal) .opt{border-color:var(--line);color:var(--text);background:var(--panel2)}
 .modal:not(.evmodal) .opt:hover:not(:disabled){box-shadow:-4px 4px 0 var(--gold);border-color:var(--gold)}
 .modal:not(.evmodal) .pc{border-color:var(--line)}.modal:not(.evmodal) .pc.g{color:var(--good)}.modal:not(.evmodal) .pc.r{color:var(--bad)}.modal:not(.evmodal) .pc.n{color:var(--muted)}
+.adminbar{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;background:color-mix(in srgb,var(--gold) 18%,var(--panel));border:1px solid var(--gold);border-radius:12px;padding:8px 12px;font-size:13px}
+.adminbar .btn{padding:6px 10px;font-size:12.5px}
 </style>
 <style>
 /* página propia: sin zoom al escribir ni al tocar dos veces */
@@ -809,7 +811,7 @@ const SAVE_KEY='mandato-save-v4';
 const SPEEDS=[0,3600,1800,800];
 function cfg(){return COUNTRIES[S.cid]}
 function nf(v,d=1){return Number(v).toLocaleString((S&&cfg().locale)||'es-MX',{minimumFractionDigits:d,maximumFractionDigits:d})}
-function money(C,n,signed,dec=0){if(C.id==='es'){const s=signed?(n<0?'−':'+'):(n<0?'−':'');return `${s}${Math.round(Math.abs(n)*C.k*1000).toLocaleString('es-ES',{useGrouping:'always'})} M€`}const v=Math.abs(n)*C.k;const d=v>=10?0:dec;const a=Number(v).toLocaleString(C.locale,{minimumFractionDigits:d,maximumFractionDigits:d});const s=signed?(n<0?'−':'+'):(n<0?'−':'');return C.cur[0]?`${s}${C.cur[0]}${a}`:`${s}${a} ${C.cur[1]}`}
+function money(C,n,signed,dec=0){if(C.id==='es'){const s=signed?(n<0?'−':'+'):(n<0?'−':'');const mm=Math.abs(n)*C.k*1000;return mm>=1e7?`${s}${Math.round(mm/1000).toLocaleString('es-ES',{useGrouping:'always'})} mil M€`:`${s}${Math.round(mm).toLocaleString('es-ES',{useGrouping:'always'})} M€`}const v=Math.abs(n)*C.k;const d=v>=10?0:dec;const a=Number(v).toLocaleString(C.locale,{minimumFractionDigits:d,maximumFractionDigits:d});const s=signed?(n<0?'−':'+'):(n<0?'−':'');return C.cur[0]?`${s}${C.cur[0]}${a}`:`${s}${a} ${C.cur[1]}`}
 function m$(n,signed,dec=0){return S&&S.mode==='camp'?cm$(n,signed,dec||1):money(cfg(),n,signed,dec)}
 function save(){try{if(S)localStorage.setItem(SAVE_KEY,JSON.stringify({...S,speed:0}))}catch(e){}}
 function loadSave(){try{const r=localStorage.getItem(SAVE_KEY);return r?JSON.parse(r):null}catch(e){return null}}
@@ -954,7 +956,7 @@ function monthlyPosts(){
   if(S.bars[low]<40)opts.push(['bad',{edu:'La escuela de mis hijos se cae a pedazos. ¿Y el gobierno?',sal:'Fui al hospital y no había ni gasas.',seg:'Ya no se puede salir de noche en mi barrio.',emp:'Llevo seis meses buscando trabajo. Nada.'}[low]]);
   const hi=Object.keys(BARS).sort((a,b)=>S.bars[b]-S.bars[a])[0];
   if(S.bars[hi]>65)opts.push(['good',{edu:'Mi hija entró a la universidad pública. ¡Primera de la familia!',sal:'Me operaron gratis y me atendieron muy bien.',seg:'Por primera vez en años caminé tranquila de noche.',emp:'¡Conseguí trabajo! Hay vacantes por todos lados.'}[hi]]);
-  if(S.money>S.pot0*.6&&S.month>8)opts.push(['bad','El gobierno tiene el dinero guardado y no hace nada. ¿Para qué lo quieren?']);
+  if(S.money>S.pot0*.6&&S.month>8&&!S.admin)opts.push(['bad','El gobierno tiene el dinero guardado y no hace nada. ¿Para qué lo quieren?']);
   if(Object.values(S.progs).filter(Boolean).length>=3)opts.push(['good','Gracias al apoyo del gobierno llego a fin de mes.']);
   if(S.pop>65)opts.push(['good','Hay que reconocerlo: este gobierno sí está trabajando.']);
   if(S.pop<35)opts.push(['bad','Peor gobierno de la historia. Y no exagero.']);
@@ -1015,7 +1017,9 @@ function leanTag(v){return v<-.15?'<span class="tag">Izquierda</span>':v>.15?'<s
 
 /* ================= pantallas ================= */
 const app=$('#app');
-const VERSION=11;
+const VERSION=12;
+let ADMIN=(()=>{try{return localStorage.getItem('mandato-admin')==='1'}catch(e){return false}})(), sealTaps=[];
+function setAdmin(v){ADMIN=v;try{v?localStorage.setItem('mandato-admin','1'):localStorage.removeItem('mandato-admin')}catch(e){}const y=app.scrollTop;renderIntro();$('.intro')?.classList.add('still');app.scrollTo(0,y)}
 const MODEICON={
  camp:`<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="9" y="24" width="22" height="13" rx="2" fill="#e8ad3c"/><rect x="9" y="28" width="22" height="3" fill="#c8432f"/><circle cx="20" cy="10" r="5" fill="#d9a27e"/><rect x="15" y="15" width="10" height="10" rx="2" fill="#efe7d4"/><path d="M24 17 L31 9" stroke="#efe7d4" stroke-width="3" stroke-linecap="round"/><rect x="18.5" y="19" width="3" height="6" fill="#8c9dba"/></svg>`,
  gov:`<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5 15 L20 6 L35 15Z" fill="#e8ad3c"/><rect x="7" y="15" width="26" height="3" fill="#efe7d4"/>${[10,16,22,28].map(x=>`<rect x="${x}" y="18" width="3" height="13" fill="#efe7d4"/>`).join('')}<rect x="5" y="31" width="30" height="4" fill="#e8ad3c"/></svg>`,
@@ -1028,7 +1032,7 @@ function renderIntro(){
   app.innerHTML=`<section class="intro">
    <div class="intro-head">
     <div class="eyebrow">Simulador político · ficción</div>
-    <h1 class="logo" aria-label="Mandato">${[...'Mandato'].map((c,i)=>`<span class="ch" style="animation-delay:${i*55}ms">${c}</span>`).join('')}<span class="seal" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2l2.9 6.3 6.9.7-5.2 4.6 1.5 6.8L12 17l-6.1 3.4 1.5-6.8L2.2 9l6.9-.7z" fill="#efe7d4"/></svg></span></h1>
+    <h1 class="logo" aria-label="Mandato">${[...'Mandato'].map((c,i)=>`<span class="ch" style="animation-delay:${i*55}ms">${c}</span>`).join('')}<span class="seal" data-act="seal" aria-hidden="true" style="cursor:pointer"><svg viewBox="0 0 24 24"><path d="M12 2l2.9 6.3 6.9.7-5.2 4.6 1.5 6.8L12 17l-6.1 3.4 1.5-6.8L2.2 9l6.9-.7z" fill="#efe7d4"/></svg></span></h1>
     <p class="lede">${camp?'Empiezas desde abajo. Elige partido, arma tu equipo y gasta tu dinero de campaña en mítines, anuncios y apoyos. Promete con cuidado: si ganas, tendrás que cumplir. Gana la interna, los debates y la elección.':'Te entregan todo el presupuesto de tu mandato el primer día. Gástalo como quieras: escuelas, hospitales, trenes, becas, policías. Si se acaba, pide prestado... pero a la gente no le gusta la deuda. Llega con buena popularidad a la elección.'}</p>
    </div>
    <div>
@@ -1044,6 +1048,7 @@ function renderIntro(){
       <button type="button" data-act="title" data-v="Presidente" aria-pressed="${introTitle==='Presidente'}">${tt('Presidente')}</button>
       <button type="button" data-act="title" data-v="Presidenta" aria-pressed="${introTitle==='Presidenta'}">${tt('Presidenta')}</button></div></div>
     ${cont?`<button class="btn" data-act="continue">${cont}</button>`:''}
+   ${ADMIN?`<div class="adminbar"><span><b>Modo administrador</b> · empiezas con 1 millón en cualquier país y modo</span><button class="btn" data-act="admin-off">Quitar</button></div>`:''}
    </div>
    <div>
     <div class="eyebrow" style="margin-bottom:10px">Elige tu nación</div>
@@ -1087,6 +1092,7 @@ function confirmCabinet(){
   for(const post of D.keys){const i=S.pickIdx[post];const c=D.cands[post][i];
     S.cabinet[post]={n:c[0],f:!!c[1],bio:c[2],lean:c[3],cost:TIERS[i].cost,skill:TIERS[i].skill,st:TIERS[i].st,perk:D.perks[post][i]};spent+=TIERS[i].cost}
   S.stars=100-spent;S.money+=S.stars;S.pot0=S.money;
+  if(ADMIN){S.admin=1;S.money=1e6/(S.mode==='camp'?K().k:cfg().k)}
   if(S.mode==='camp')return startCamp();
   const sp=S.startPop||58;S.adj=0;S.adj=sp-popTarget();S.pop=sp;
   S.hist=[{m:0,pop:S.pop,money:S.money,debt:0}];
@@ -2489,6 +2495,8 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const d=b.dataset;
   switch(d.act){
     case 'title':introTitle=d.v;document.querySelectorAll('[data-act=title]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===introTitle));break;
+    case 'seal':{const now=Date.now();sealTaps=sealTaps.filter(x=>now-x<3000);sealTaps.push(now);if(sealTaps.length>=5){sealTaps=[];setAdmin(!ADMIN);toast(ADMIN?'Modo administrador: 1 millón para gastar':'Modo administrador apagado',ADMIN?'good':'')}}break;
+    case 'admin-off':setAdmin(false);toast('Modo administrador apagado');break;
     case 'mode':{introMode=d.v;const y=app.scrollTop;renderIntro();$('.intro').classList.add('still');app.scrollTo(0,y)}break;
     case 'country':{const nm=($('#pname')?.value||'').trim().slice(0,28);if(introMode==='camp'){newCamp(d.id,nm,introTitle);renderParty()}else{newGame(d.id,nm,introTitle);shopTab='obras';renderCabinet()}app.scrollTo(0,0);break}
     case 'party':act_party(d.id);break;
