@@ -1015,6 +1015,7 @@ function leanTag(v){return v<-.15?'<span class="tag">Izquierda</span>':v>.15?'<s
 
 /* ================= pantallas ================= */
 const app=$('#app');
+const VERSION=11;
 const MODEICON={
  camp:`<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="9" y="24" width="22" height="13" rx="2" fill="#e8ad3c"/><rect x="9" y="28" width="22" height="3" fill="#c8432f"/><circle cx="20" cy="10" r="5" fill="#d9a27e"/><rect x="15" y="15" width="10" height="10" rx="2" fill="#efe7d4"/><path d="M24 17 L31 9" stroke="#efe7d4" stroke-width="3" stroke-linecap="round"/><rect x="18.5" y="19" width="3" height="6" fill="#8c9dba"/></svg>`,
  gov:`<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5 15 L20 6 L35 15Z" fill="#e8ad3c"/><rect x="7" y="15" width="26" height="3" fill="#efe7d4"/>${[10,16,22,28].map(x=>`<rect x="${x}" y="18" width="3" height="13" fill="#efe7d4"/>`).join('')}<rect x="5" y="31" width="30" height="4" fill="#e8ad3c"/></svg>`,
@@ -1057,6 +1058,7 @@ function renderIntro(){
    <div class="howto">${(camp?[['Elige partido y equipo','Tres partidos inventados. Con 100 estrellas contratas a tu equipo de campaña.'],['Gasta en la calle','Mítines por región, anuncios, apoyos. Si se acaba el dinero, recauda.'],['Promete con cuidado','Las promesas dan votos. Si ganas, tendrás que cumplirlas.'],['Gana tres veces','La interna de tu partido, los debates y la elección.']]:[['Arma tu equipo','100 estrellas para tres cargos. Los mejores cuestan 50: no alcanza para todos.'],['Gasta cuando quieras','Todo el dinero está disponible desde el día uno. Construye, lanza programas, sube o baja impuestos.'],['Cuida la deuda','Si te quedas sin dinero puedes pedir prestado. Pero la deuda enoja a la gente.'],['Gana la elección','El tiempo corre. Pausa cuando quieras. Necesitas más de 50% de votos.']]).map((s,i)=>`<div class="step"><b>Paso ${i+1}</b><h4>${s[0]}</h4><p>${s[1]}</p></div>`).join('')}
    </div>
    <p class="fine">Juego de ficción. Los personajes, partidos y sucesos son inventados y las cifras están simplificadas. No representa a ningún gobierno, partido ni persona real.</p>
+   <p class="fine" style="opacity:.7">Versión ${VERSION}: segundo mandato, Constitución, dictadura, ranking mundial y guerras.</p>
   </section>`;
 }
 function renderCabinet(){
