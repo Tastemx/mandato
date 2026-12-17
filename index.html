@@ -525,6 +525,43 @@ body{padding:0!important;margin:0;overflow:hidden;background-attachment:scroll}
 @keyframes sheet{from{transform:translateY(100%)}}
 .tov-card{padding:20px 28px;max-width:calc(100% - 32px)}
 .tov-year{font-size:46px}
+
+/* ===== Mundo ===== */
+.gm.app[data-view=world] [data-pane=world]{display:grid;animation:fadeIn .25s}
+.rankhead{display:flex;align-items:center;gap:14px}
+.rankhead .big{font-family:var(--f-display);font-weight:800;font-size:54px;line-height:.9;color:var(--gold)}
+.rankhead .sub{font-size:13px;color:var(--muted);line-height:1.35}
+.rankhead .sub b{color:var(--text)}
+.rlist{display:grid;gap:2px;margin-top:10px;font-size:13px}
+.rrow{display:grid;grid-template-columns:28px minmax(0,1fr) auto 20px;gap:8px;align-items:center;padding:5px 8px;border-radius:8px}
+.rrow:nth-child(odd){background:color-mix(in srgb,var(--panel2) 55%,transparent)}
+.rrow .n{font-family:var(--f-mono);color:var(--muted);font-size:12px}
+.rrow .g{font-family:var(--f-mono);font-size:12px;color:var(--muted)}
+.rrow.me{background:color-mix(in srgb,var(--gold) 22%,var(--panel2))!important;box-shadow:inset 0 0 0 1px var(--gold);font-weight:700}
+.rrow.me .g,.rrow.me .n{color:var(--text)}
+.up{color:var(--good)}.down{color:var(--bad)}
+.wmap{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-areas:'a b c' 'd yo e' 'f yo e';gap:6px}
+.nt{border:1px solid var(--line);border-radius:12px;padding:9px;text-align:left;cursor:pointer;display:grid;gap:2px;align-content:start;min-height:82px;min-width:0;color:var(--text);background:var(--panel2);transition:transform .15s,border-color .2s}
+.nt:hover{transform:translateY(-2px);border-color:var(--gold)}
+.nt .nn{font-weight:700;font-size:12.5px;line-height:1.2}
+.nt .ns{font-size:11px;color:#c3cee0}
+.nt .tag2{justify-self:start;font-size:10px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:1px 6px;border-radius:999px;margin-top:3px}
+.nt.yo{grid-area:yo;background:linear-gradient(160deg,color-mix(in srgb,var(--gold) 35%,var(--panel2)),var(--panel2));border-color:var(--gold);cursor:default;place-content:center;text-align:center;justify-items:center}
+.nt.yo .nn{font-family:var(--f-display);font-size:18px}
+.nt.own{background:color-mix(in srgb,var(--gold) 22%,var(--panel2));border-color:color-mix(in srgb,var(--gold) 60%,transparent)}
+.nt.war{border-color:var(--bad);animation:warpulse 1.4s infinite}
+@keyframes warpulse{50%{box-shadow:0 0 0 3px color-mix(in srgb,var(--bad) 45%,transparent)}}
+.front{height:12px;border-radius:999px;background:linear-gradient(90deg,var(--bad),var(--panel) 50%,var(--good));position:relative;margin:6px 0 2px}
+.front i{position:absolute;top:50%;width:16px;height:16px;border-radius:50%;background:var(--text);border:3px solid var(--ink);transform:translate(-50%,-50%);transition:left .8s}
+.wstrip{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:space-between;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13px;cursor:pointer;text-align:left;color:var(--text);width:100%}
+.wstrip b{font-family:var(--f-mono)}
+.stat3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:4px}
+.stat3 div{background:var(--panel2);border-radius:10px;padding:8px;display:grid;gap:2px}
+.stat3 small{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+.stat3 b{font-family:var(--f-mono);font-size:15px}
+.modal:not(.evmodal) .opt{border-color:var(--line);color:var(--text);background:var(--panel2)}
+.modal:not(.evmodal) .opt:hover:not(:disabled){box-shadow:-4px 4px 0 var(--gold);border-color:var(--gold)}
+.modal:not(.evmodal) .pc{border-color:var(--line)}.modal:not(.evmodal) .pc.g{color:var(--good)}.modal:not(.evmodal) .pc.r{color:var(--bad)}.modal:not(.evmodal) .pc.n{color:var(--muted)}
 </style>
 <style>
 /* página propia: sin zoom al escribir ni al tocar dos veces */
@@ -799,7 +836,8 @@ function monthly(){
   const interest=S.debt*rate();
   const st=(STATE[S.cid]||[]).reduce((s,x)=>s+stMonthly(x),0);
   const regime=S.dict?2+(S.sancExtra||0)+(S.censor?.8:0)+(S.secret?1.5:0):0;
-  return {tax,econ,team,jub,progs,interest,st,regime,net:tax+econ+team+jub+st-progs-interest-regime};
+  const wm=worldMoney();
+  return {tax,econ,team,jub,progs,interest,st,regime,mil:wm.mil,war:wm.war,terr:wm.terr,net:tax+econ+team+jub+st-progs-interest-regime-wm.mil-wm.war+wm.terr};
 }
 function angerMult(){return [0,.7,.85,1,1.2][[90,70,50,22].indexOf(skill('int'))+1]}
 function popParts(){
@@ -812,9 +850,9 @@ function popParts(){
   const wear=-Math.min(10,S.month*(C.id==='mx'?.09:.14));
   const st=(STATE[S.cid]||[]).reduce((s,x)=>s+(stOn(x.id)?(x.popOn||0):0),0);
   const prom=(S.promises||[]).reduce((s,p)=>s+(p.st===1?1.5:p.st===2?-3:0),0);
-  return {country,progs,tax,debt,honey,wear,mood:S.mood,st,prom,dict:S.dict?-12:0};
+  return {country,progs,tax,debt,honey,wear,mood:S.mood,st,prom,dict:S.dict?-12:0,war:warPop()};
 }
-function popTarget(){const p=popParts();return clamp(50+S.adj+p.country+p.progs+p.tax+p.debt+p.honey+p.wear+p.mood+p.st+p.prom+p.dict,2,97)}
+function popTarget(){const p=popParts();return clamp(50+S.adj+p.country+p.progs+p.tax+p.debt+p.honey+p.wear+p.mood+p.st+p.prom+p.dict+p.war,2,97)}
 function instantPop(v){S.mood+=v;S.pop=clamp(S.pop+v*.5,1,99)}
 function applyFx(fx,ctx){
   if(!fx)return;
@@ -828,6 +866,7 @@ function applyFx(fx,ctx){
   if(fx.rate)S.rateExtra+=fx.rate;
   if(fx.stateOff&&S.state[fx.stateOff]){S.state[fx.stateOff].on=0;S.state[fx.stateOff].off=S.month}
   if(fx.unrest)S.unrest=clamp((S.unrest||0)+fx.unrest,0,100);if(fx.loyal)S.loyal=clamp((S.loyal||0)+fx.loyal,0,100);if(fx.sanc)S.sancExtra=(S.sancExtra||0)+fx.sanc;if(fx.end)S.pendingEnd=fx.end;
+  if(fx.war){const id=fx.war==='@nid'?ctx.nid:fx.war;if(fx.weaken)S.world.n[id].mil*=1-fx.weaken;startWar(id,true)}
 }
 // si no alcanza, el resto se vuelve deuda automática
 function spendMoney(n,auto){
@@ -875,6 +914,7 @@ function tickMonth(){
   monthlyPosts();checkPromises();
   if(S.lowStreak>=3&&!S.dict)return endGame('collapse');
   if(S.dict&&dictMonth())return refresh(true);
+  if(worldMonth())return refresh(true);
   const ph=curPhase();
   if(ph&&S.month>=ph.at){setSpeed(0);save();return ph.kind==='fin'?showCrossroads(ph):startElection(ph)}
   if(S.month>=S.nextEvent){S.nextEvent=S.month+Math.round(rnd(4,7));const ev=pickEvent();if(ev)showEvent(ev)}
@@ -1141,9 +1181,11 @@ function renderGame(){
    <section class="pane" data-pane="home">
     <div class="hud2" id="hud"></div>
     <div class="scene-card"><div id="scene"></div><div class="scene-cap" id="scenecap"></div><div class="build-list" id="blist" style="padding:0 14px 12px"></div></div>
+    <button class="wstrip" id="wstrip" data-act="view" data-v="world"></button>
     ${S.promises&&S.promises.length?'<div class="why" id="proms"></div>':''}
    </section>
    <section class="pane" data-pane="shop"><div class="shop" id="shop"></div></section>
+   <section class="pane" data-pane="world"><div id="world" style="display:grid;gap:12px"></div></section>
    <section class="pane" data-pane="info"><div class="why" id="why"></div><div class="compass" id="compass"></div></section>
    <section class="pane" data-pane="feed"><div class="feed" id="feed" aria-live="polite"></div></section>
    <nav class="tabbar" id="tabbar" aria-label="Secciones"></nav>
@@ -1153,7 +1195,7 @@ function renderGame(){
 function refresh(fromTick){
   if(!S||!$('#hud'))return;if(S.stage==='camp')return cRefresh(fromTick);if(S.stage!=='game')return;
   checkPromises();renderProms();
-  renderClock(fromTick);renderHud();renderScene();renderWhy();renderFeed();renderCompass();updateShop();renderTabbar();
+  W();renderClock(fromTick);renderHud();renderScene();renderWhy();renderFeed();renderCompass();updateShop();renderTabbar();renderWStrip();renderWorld();
   const sn=snap();if(lastSnap)for(const k in sn){const d=sn[k]-lastSnap[k];if(Math.abs(d)>=(k==='money'||k==='debt'?1:.5))flyChip(k,d)}
   lastSnap=sn;if(!fromTick||S.month%3===0)save();
 }
@@ -1181,9 +1223,9 @@ function renderHud(){
   if(S.dict)$('#hud').insertAdjacentHTML('beforeend',regimeCard());
 }
 function renderWhy(){
-  const b=monthly();const ml=[[`Impuestos (${TAXN[S.tax].toLowerCase()})`,b.tax],['Economía: más empleo, más recaudación',b.econ],['Tu equipo de Hacienda',b.team],['Edad de jubilación',b.jub],['Decisiones de Estado',b.st],['Programas sociales',-b.progs],['Intereses de la deuda',-b.interest],['Sanciones, censura y policía secreta',-b.regime]].filter(l=>Math.abs(l[1])>=.05);
+  const b=monthly();const ml=[[`Impuestos (${TAXN[S.tax].toLowerCase()})`,b.tax],['Economía: más empleo, más recaudación',b.econ],['Tu equipo de Hacienda',b.team],['Edad de jubilación',b.jub],['Decisiones de Estado',b.st],['Programas sociales',-b.progs],['Intereses de la deuda',-b.interest],['Sanciones, censura y policía secreta',-b.regime],['Ejército (mantenimiento)',-b.mil],['Guerras',-b.war],['Territorios nuevos',b.terr]].filter(l=>Math.abs(l[1])>=.05);
   const money=`<h3 style="margin-top:6px">Dinero que entra y sale cada mes</h3>`+(ml.length?ml.map(l=>`<div class="ln"><span>${l[0]}</span><span style="color:${l[1]>0?'var(--good)':'var(--bad)'}">${m$(l[1],true,1)}</span></div>`).join(''):'<div class="ln"><span>Nada por ahora. Sube impuestos o el empleo para que entre dinero.</span></div>')+`<div class="ln" style="border-top:1px solid var(--line);padding-top:4px"><b>Total al mes</b><b style="color:${b.net<0?'var(--bad)':'var(--good)'}">${m$(b.net,true,1)}</b></div>`;
-  const p=popParts();const lines=[['Cómo está el país (las 4 barras)',p.country],['Programas sociales activos',p.progs],['Decisiones de Estado',p.st],['Impuestos',p.tax],['Enojo por la deuda',p.debt],['Luna de miel',p.honey],['Desgaste del poder',p.wear],['Obras y noticias recientes',p.mood],['Promesas de campaña',p.prom],['Dictadura: la gente no te eligió',p.dict]];
+  const p=popParts();const lines=[['Cómo está el país (las 4 barras)',p.country],['Programas sociales activos',p.progs],['Decisiones de Estado',p.st],['Impuestos',p.tax],['Enojo por la deuda',p.debt],['Luna de miel',p.honey],['Desgaste del poder',p.wear],['Obras y noticias recientes',p.mood],['Promesas de campaña',p.prom],['Dictadura: la gente no te eligió',p.dict],['Guerras',p.war]];
   $('#why').innerHTML=`<h3>Hacia dónde va tu popularidad: ${Math.round(popTarget())}%</h3>`+lines.filter(l=>Math.abs(l[1])>=.5).map(l=>`<div class="ln"><span>${l[0]}</span><span style="color:${l[1]>0?'var(--good)':'var(--bad)'}">${l[1]>0?'+':'−'}${nf(Math.abs(l[1]),1)}</span></div>`).join('')+money;
 }
 function renderFeed(){
@@ -1200,12 +1242,12 @@ function dchips(eff,pop,ideo){const o=[];for(const k in eff)o.push(`<span class=
   if(ideo&&Math.abs(ideo)>=2)o.push(`<span class="dc n">${ideo<0?'Izquierda':'Derecha'}</span>`);return o.join('')}
 function renderShop(){
   const el=$('#shop');if(!el)return;if(S.mode==='camp')return cShop();
-  const tabs=[...(S.dict?[['regimen','Régimen']]:[]),['obras','Construir'],['programas','Programas'],['estado','Decisiones de Estado'],['politicas','Impuestos y leyes'],['deuda','Préstamos']];
+  const tabs=[...(S.dict?[['regimen','Régimen']]:[]),['obras','Construir'],['ejercito','Ejército'],['programas','Programas'],['estado','Decisiones de Estado'],['politicas','Impuestos y leyes'],['deuda','Préstamos']];
   if(shopTab==='regimen'&&!S.dict)shopTab='obras';
   let body='';
-  if(shopTab==='regimen'){body=regimeShop()}else if(shopTab==='obras'){
+  if(shopTab==='regimen'){body=regimeShop()}else if(shopTab==='ejercito'){body=armyShop()}else if(shopTab==='obras'){
     const cats=[...new Set(OBRAS.map(o=>o.cat))];
-    body=cats.map(c=>`<div class="catl">${c}</div>`+OBRAS.filter(o=>o.cat===c).map(o=>{const n=S.count[o.id]||0;const bld=S.projects.filter(p=>p.id===o.id&&!p.done).length;
+    body=cats.map(c=>`<div class="catl">${c}</div>`+(c==='Seguridad'?armyLink():'')+OBRAS.filter(o=>o.cat===c).map(o=>{const n=S.count[o.id]||0;const bld=S.projects.filter(p=>p.id===o.id&&!p.done).length;
       return `<div class="buy"><span class="ic">${ICONBOX(o.icon)}</span><h4>${o.name}</h4><div class="d">${o.d} Tarda ${o.months} ${o.months===1?'mes':'meses'}.${n?` Hechas: ${n}.`:''}${bld?` En obra: ${bld}.`:''}</div>
        <div class="act"><span class="price">${m$(o.cost)}</span><button class="btn" data-act="build" data-id="${o.id}" data-cost="${o.cost}">Construir</button><span class="need" data-need="${o.cost}"></span></div>
        <div class="fx">${dchips(o.eff,o.pop,o.ideo)}${n?'<span class="dc n">Rinde menos si repites</span>':''}</div></div>`}).join('')).join('');
@@ -1298,6 +1340,7 @@ function optChips(o){const fx=o.fx||{};const out=[];const ch=(c,t)=>out.push(`<s
   if(fx.rate)ch('r','Intereses más caros');
   if(fx.stateOff)ch('n','Se cancela la medida');
   if(fx.unrest)ch(fx.unrest<0?'g':'r',`${fx.unrest>0?'+':'−'}${Math.abs(fx.unrest)} descontento`);if(fx.loyal)ch(fx.loyal>0?'g':'r',`${fx.loyal>0?'+':'−'}${Math.abs(fx.loyal)} lealtad del ejército`);if(fx.sanc)ch('r','Más sanciones');
+  if(fx.war)ch('n','Empieza la guerra');if(fx.weaken)ch('g','El enemigo llega 30% más débil');
   if(fx.end)ch('r',fx.end==='free'?'Vas a elecciones libres':'Se acaba tu gobierno');if(o.fail&&o.fail.end==='coup')ch('r','Si sale mal, te derrocan');
   if(o.dep)ch('n',`Depende de ${DEPN[o.dep]} ${starsHTML(S.cabinet[o.dep].st)}`);
   if(o.risk)ch('n',typeof o.risk==='function'?`Sale bien: ${Math.round(clamp(o.risk(),1,99))}%`:'Arriesgado');if(fx.fire)ch('n','Eliges reemplazo');
@@ -1443,7 +1486,7 @@ function endGame(kind){
   const avg=o=>(o.edu+o.sal+o.seg+o.emp)/4;
   let score=40+(S.pop-50)*.9+(avg(S.bars)-avg(C.bars))*.8+wins*10-Math.min(20,S.debt/S.pot0*15)+(kind==='collapse'?-25:0)+(kind==='won'||kind==='retired'?6:0)-(S.dictStart!=null?20:0)-(kind==='coup'?15:0);
   const grade=score>=88?'A+':score>=76?'A':score>=64?'B':score>=52?'C':score>=40?'D':'F';
-  const leg=S.dictStart!=null?(kind==='transfer'?'De la dictadura a la democracia':'Dictadura'):S.built>=12?'Gran obra pública':S.debt>S.pot0?'El gobierno de la deuda':S.debt===0&&S.built>=6?'Finanzas sanas':S.bars.seg-C.bars.seg>15?'Mano firme':S.bars.edu-C.bars.edu>15?'La educación primero':Object.values(S.progs).filter(Boolean).length>=5?'Gobierno de programas sociales':S.pop>62?'Cercanía con la gente':'Un gobierno de paso';
+  const leg=S.terr&&S.terr.length>=3?(S.dictStart!=null?'Imperio de un dictador':'Constructor de un imperio'):S.dictStart!=null?(kind==='transfer'?'De la dictadura a la democracia':'Dictadura'):S.built>=12?'Gran obra pública':S.debt>S.pot0?'El gobierno de la deuda':S.debt===0&&S.built>=6?'Finanzas sanas':S.bars.seg-C.bars.seg>15?'Mano firme':S.bars.edu-C.bars.edu>15?'La educación primero':Object.values(S.progs).filter(Boolean).length>=5?'Gobierno de programas sociales':S.pop>62?'Cercanía con la gente':'Un gobierno de paso';
   const head={won:'Misión cumplida',lost:'Fin del mandato',collapse:'Tu gobierno cayó',retired:'Te retiras',coup:'Te derrocaron',exile:'Huiste del país',eterno:'Eterno en el poder',transfer:'Entregaste el poder'}[kind];
   const why=kind==='retired'?`Entregas la banda después de ${Math.floor(S.month/12)} años en el poder.`:kind==='coup'?`Un golpe de Estado te sacó del poder después de ${dictYrs()} de dictadura.`:kind==='exile'?'Saliste del país de noche, antes de que te atraparan. Vives lejos, sin poder.':kind==='eterno'?'Gobernaste 20 años sin elecciones. Nadie logró sacarte, pero el país quedó marcado.':kind==='transfer'?'Convocaste elecciones libres y las perdiste. Entregas el poder en paz.':kind==='collapse'?(C.id==='es'?'Tu popularidad pasó tres meses por debajo de 15%. El Congreso aprobó una moción de censura.':'Tu popularidad pasó tres meses por debajo de 15%. Sin apoyo, presentaste tu renuncia.'):
     kind==='lost'?`Perdiste: ${S.elections[S.elections.length-1].title}.`:(C.id==='us'?'Terminaste tus dos periodos y tu partido retuvo la presidencia.':C.id==='mx'?'Terminaste el sexenio y tu partido ganó la elección.':'Ganaste dos elecciones generales seguidas.');
@@ -1452,7 +1495,7 @@ function endGame(kind){
   const n0=v=>Math.round(v);
   app.innerHTML=`<section class="end">
    <div class="eyebrow">${C.office} · ${y} ${y===1?'año':'años'} y ${S.month%12} meses de gobierno</div>
-   <div class="endtop"><div class="grade">${grade}</div><div style="display:grid;gap:8px;min-width:0;flex:1"><h2>${head}</h2><p style="margin:0;color:#c9d5e8;max-width:60ch">${why}</p><div class="chips"><span class="chip">Legado: ${leg}</span><span class="chip">${S.built} obras inauguradas</span><span class="chip">Gastaste ${m$(S.spent)}</span><span class="chip">Pediste prestado ${m$(S.borrowed)}</span>${S.promises&&S.promises.length?`<span class="chip">Promesas cumplidas: ${S.promises.filter(p=>p.st===1).length} de ${S.promises.length}</span>`:''}</div></div></div>
+   <div class="endtop"><div class="grade">${grade}</div><div style="display:grid;gap:8px;min-width:0;flex:1"><h2>${head}</h2><p style="margin:0;color:#c9d5e8;max-width:60ch">${why}</p><div class="chips"><span class="chip">Legado: ${leg}</span><span class="chip">${S.built} obras inauguradas</span><span class="chip">Gastaste ${m$(S.spent)}</span>${S.world?`<span class="chip">Economía #${myRank()} del mundo (empezaste #${S.rank0})</span>${S.terr.length?`<span class="chip">${S.terr.length} ${S.terr.length===1?'país sumado':'países sumados'}</span>`:''}`:''}<span class="chip">Pediste prestado ${m$(S.borrowed)}</span>${S.promises&&S.promises.length?`<span class="chip">Promesas cumplidas: ${S.promises.filter(p=>p.st===1).length} de ${S.promises.length}</span>`:''}</div></div></div>
    ${lineChart(h.map(x=>x.pop),{label:'Tu popularidad, mes a mes',fmt:v=>Math.round(v)+'%',ref:50,refLbl:'50%',marks:S.elections.map(e=>e.m)})}
    <div class="card tblwrap"><table class="tbl"><thead><tr><th>Indicador</th><th>Al llegar</th><th>Al salir</th><th>Cambio</th></tr></thead><tbody>
     ${row('Popularidad',h[0].pop,S.pop,v=>Math.round(v)+'%')}${row('Deuda',0,S.debt,v=>m$(v),true)}
@@ -2251,6 +2294,175 @@ EVENTS.push(
   O('Convocar elecciones libres',{end:'free'},'Anuncias elecciones libres en cadena nacional.')]},
 );
 
+
+/* ================= mundo: ranking, ejército, mapa y guerras ================= */
+// PIB nominal aproximado en miles de millones de dólares y crecimiento anual. Cifras simplificadas.
+const WORLD_GDP=[['Estados Unidos',30000,1.9,'us'],['China',19500,4.3],['Alemania',4900,1.0],['Japón',4300,0.8],['India',4300,6.4],['Reino Unido',3800,1.3],['Francia',3300,1.1],['Italia',2400,0.8],['Canadá',2300,1.6],['Brasil',2300,2.0],['Rusia',2100,1.0],['Corea del Sur',1900,2.0],['México',1850,1.6,'mx'],['Australia',1800,2.1],['España',1800,1.9,'es'],['Indonesia',1500,5.0],['Turquía',1400,3.0],['Países Bajos',1200,1.4],['Arabia Saudita',1100,3.0],['Suiza',950,1.3]];
+const PEOPLE={mx:130,us:335,es:48}, MILBASE={mx:40,us:90,es:45};
+const RANKGOAL={mx:'entrar al top 10',us:'seguir en el #1',es:'entrar al top 10'};
+// países vecinos inventados
+const NEIGH={
+ mx:[
+  {id:'a',name:'Federación del Norte',gdp:900,pop:60,mil:85,crisis:0,att:-1,d:'Rica y bien armada. Nunca ha querido a tu gobierno.'},
+  {id:'b',name:'Pampa Alta',gdp:420,pop:35,mil:40,crisis:0,att:0,d:'Economía estable de agricultura y minas.'},
+  {id:'c',name:'Isla Coralina',gdp:30,pop:4,mil:8,crisis:1,att:1,d:'Pequeña isla turística. Los huracanes la dejaron en quiebra.'},
+  {id:'d',name:'Costa Serena',gdp:90,pop:18,mil:20,crisis:1,att:1,d:'Lleva años en crisis. Mucha de su gente se va a otros países.'},
+  {id:'e',name:'Montaraz',gdp:60,pop:12,mil:25,crisis:1,att:0,d:'Montañas, café y un gobierno sin dinero.'},
+  {id:'f',name:'Nueva Aragón',gdp:650,pop:45,mil:55,crisis:0,att:-1,d:'Rival de siempre. Sueña con ser la potencia de la región.'}],
+ us:[
+  {id:'a',name:'Dominio Boreal',gdp:1900,pop:40,mil:60,crisis:0,att:1,d:'Vecino rico y amistoso. Comercian mucho contigo.'},
+  {id:'b',name:'República de Ostrania',gdp:9000,pop:300,mil:110,crisis:0,att:-1,d:'La otra gran potencia del mundo. Te ve como su enemigo.'},
+  {id:'c',name:'Confederación Atlántica',gdp:1200,pop:70,mil:45,crisis:0,att:0,d:'Islas y puertos. Neutrales en todo.'},
+  {id:'d',name:'Islas del Caribe Unidas',gdp:40,pop:6,mil:6,crisis:1,att:1,d:'Pobres después de años de tormentas y deudas.'},
+  {id:'e',name:'Sultanato de Kazar',gdp:700,pop:50,mil:65,crisis:0,att:-1,d:'Rico en petróleo y con un ejército grande.'},
+  {id:'f',name:'Tierra Verde',gdp:25,pop:3,mil:4,crisis:1,att:0,d:'Isla enorme y casi vacía. Su economía no despega.'}],
+ es:[
+  {id:'a',name:'Unión del Rin',gdp:4200,pop:85,mil:70,crisis:0,att:1,d:'Potencia industrial y tu aliada de siempre.'},
+  {id:'b',name:'Reino de Valmar',gdp:300,pop:11,mil:30,crisis:0,att:0,d:'Pequeño reino costero, tranquilo y neutral.'},
+  {id:'c',name:'Montaña Azul',gdp:4,pop:.1,mil:2,crisis:1,att:1,d:'Un país diminuto en los Pirineos. Su banco quebró.'},
+  {id:'d',name:'Magrebia',gdp:150,pop:38,mil:30,crisis:1,att:0,d:'Mucha gente joven y poco trabajo. Busca ayuda.'},
+  {id:'e',name:'Imperio Oriental',gdp:2000,pop:140,mil:85,crisis:0,att:-1,d:'Gobierno autoritario que quiere más territorio.'},
+  {id:'f',name:'Isla de Során',gdp:12,pop:1,mil:3,crisis:1,att:1,d:'Isla de pescadores que perdió su industria.'}],
+};
+const MIL=[
+ {id:'soldados',name:'20,000 soldados',cost:15,pow:8,up:.4,d:'Más tropas, mejor entrenadas.'},
+ {id:'tanques',name:'200 tanques',cost:25,pow:14,up:.4,d:'Fuerza de choque en tierra.'},
+ {id:'drones',name:'Escuadrón de drones',cost:20,pow:12,up:.2,d:'Vigilan y atacan sin arriesgar pilotos.'},
+ {id:'aviones',name:'Escuadrón de cazas',cost:40,pow:22,up:.6,d:'Dominan el aire.'},
+ {id:'barcos',name:'Flota de barcos de guerra',cost:45,pow:24,up:.6,d:'Controlan el mar y las costas.'},
+ {id:'misiles',name:'Misiles de largo alcance',cost:50,pow:30,up:.3,d:'Pueden golpear lejos. Asustan a cualquiera.'},
+ {id:'escudo',name:'Escudo antimisiles',cost:35,pow:0,def:25,up:.3,d:'Solo sirve para defenderte, pero sirve mucho.'},
+];
+function initWorld(){
+  const C=cfg();S.world={n:{},wgdp:{},wars:[],lastWar:-99};
+  for(const n of NEIGH[C.id])S.world.n[n.id]={mil:n.mil,att:n.att,own:0,pact:0};
+  for(const r of WORLD_GDP)if(r[3]!==C.id)S.world.wgdp[r[0]]=r[1];
+  S.gdp=WORLD_GDP.find(r=>r[3]===C.id)[1];S.people=PEOPLE[C.id];S.army={};S.milHP=1;S.terr=[];
+  S.rank0=myRank();S.rankY=S.rank0;
+}
+function W(){if(!S.world)initWorld();return S.world}
+const nDef=id=>NEIGH[cfg().id].find(n=>n.id===id);
+const myName=()=>cfg().name;
+function rankList(){W();const l=Object.entries(S.world.wgdp).map(([k,v])=>({name:k,gdp:v}));l.push({name:myName(),gdp:S.gdp,me:1});return l.sort((a,b)=>b.gdp-a.gdp)}
+function myRank(){return rankList().findIndex(r=>r.me)+1}
+function gdpFmt(v){return v>=1000?`US$${nf(v/1000,v>=10000?1:2)} billones`:`US$${Math.round(v)} mil millones`}
+function myPower(def){W();let p=MILBASE[cfg().id];for(const m of MIL){const c=S.army[m.id]||0;p+=c*m.pow;if(def&&m.def)p+=c*m.def}return Math.round(p*S.milHP)}
+function warOdds(n,def){const my=myPower(def)*(def?1.2:1),th=S.world.n[n.id].mil*(def?1:1.15);return Math.round(clamp(50+(my-th)/(my+th)*120,3,97))}
+function warPop(){if(!S.world)return 0;return -S.world.wars.reduce((s,w)=>s+2.5+(S.month-w.m>12?2:0),0)}
+function worldMoney(){if(!S.world)return {mil:0,war:0,terr:0};let mil=0;for(const m of MIL)mil+=(S.army[m.id]||0)*m.up;
+  const war=S.world.wars.reduce((s,w)=>s+2+S.world.n[w.id].mil*.03,0);
+  const terr=(S.terr||[]).reduce((s,x)=>{const n=nDef(x.id);return s+(S.month-x.m<24?-(n.pop*.04+.3):n.pop*.015)},0);
+  return {mil,war,terr}}
+function annex(id,how){
+  const n=nDef(id),w=S.world.n[id];w.own=1;w.pact=0;S.terr.push({id,m:S.month,how});
+  const bar=n.crisis?28:48;const tot=S.people+n.pop;for(const k in BARS)S.bars[k]=clamp((S.bars[k]*S.people+bar*n.pop)/tot,0,100);
+  S.people=tot;S.gdp+=n.gdp;
+  if(how==='war'){instantPop(4);for(const o of NEIGH[cfg().id])if(!S.world.n[o.id].own)S.world.n[o.id].att=Math.max(-1,S.world.n[o.id].att-1);if(S.dict){S.loyal=clamp(S.loyal+8,0,100);S.unrest=clamp(S.unrest-8,0,100)}}
+  else instantPop(3);
+  post('noticia',how==='war'?`${n.name} se rinde y pasa a ser parte de ${myName()}.`:`${n.name} decide unirse a ${myName()}. Habrá que ayudar a su gente.`,'good');
+}
+function startWar(id,def){const w=S.world;if(w.wars.some(x=>x.id===id))return;w.wars.push({id,m:S.month,prog:0,def:!!def});w.lastWar=S.month;w.n[id].att=-1;
+  if(w.n[id].pact){w.n[id].pact=0;if(!def){instantPop(-5);post('noticia',`${myName()} rompe su pacto con ${nDef(id).name}.`,'bad')}}
+  instantPop(def?3:1);post('noticia',def?`${nDef(id).name} nos declara la guerra.`:`${myName()} declara la guerra a ${nDef(id).name}.`,'bad');
+  post('gente',def?'Tenemos que defendernos. Todos con nuestro país.':pick(['¿Guerra? ¿Y quién va a ir a pelear? Nuestros hijos.','Que ganemos rápido, por favor.']),def?'':'bad')}
+function endWar(w,res){
+  const n=nDef(w.id),S2=S.world;S2.wars=S2.wars.filter(x=>x!==w);
+  if(res==='win'){annex(w.id,'war');toast(`¡Victoria! ${n.name} ahora es parte de tu país.`,'good');confetti(120);overlay('¡Victoria!',n.name,'Se une a tu país')}
+  else if(res==='lose'){
+    if(w.def&&S.terr.length){const lost=S.terr.pop();const ln=nDef(lost.id);S2.n[lost.id].own=0;S.gdp-=ln.gdp;S.people-=ln.pop;post('noticia',`Perdimos la guerra. ${ln.name} vuelve a ser independiente.`,'bad')}
+    else{const pay=Math.min(S.money,w.def?60:40);S.money-=pay;S.gdp*=.95;post('noticia',`Perdimos la guerra contra ${n.name}. Pagamos ${m$(pay)} de reparaciones.`,'bad')}
+    instantPop(-8);S.milHP=Math.max(.4,S.milHP-.15);toast(`Perdiste la guerra contra ${n.name}.`,'bad');overlay('Derrota',n.name,'La guerra terminó mal')}
+  else{post('noticia',`Firmamos la paz con ${n.name}. Nadie gana nada.`,'');toast(`Paz con ${n.name}.`,'');S2.n[w.id].att=0}
+}
+function worldMonth(){
+  W();const C=cfg();
+  // economía del mundo
+  for(const r of WORLD_GDP)if(r[3]!==C.id)S.world.wgdp[r[0]]*=Math.pow(1+r[2]/100,1/12);
+  const wars=S.world.wars.length;
+  const g=(.1+(S.bars.emp-50)*.006+(avgBars()-50)*.004-wars*.15-(S.dict?.08:0)-(S.debt>S.pot0?.05:0))/100;
+  const before=myRank();S.gdp*=1+g;const after=myRank();
+  if(after<before){const passed=rankList()[after];post('noticia',`¡${myName()} supera a ${passed.name}! Ahora es la economía #${after} del mundo.`,'good');toast(`Subiste al #${after} del ranking mundial`,'good')}
+  else if(after>before)post('noticia',`${rankList()[after-2].name} nos supera. Bajamos al #${after} del ranking mundial.`,'bad');
+  if(S.month%12===0){S.rankY=after}
+  // el ejército se recupera y los enemigos se arman
+  S.milHP=Math.min(1,S.milHP+.01);
+  for(const n of NEIGH[C.id]){const w=S.world.n[n.id];if(!w.own&&w.att<0)w.mil+=.15}
+  // guerras
+  for(const w of S.world.wars.slice()){const n=S.world.n[w.id];const my=myPower(w.def)*(w.def?1.2:1),th=n.mil*(w.def?1:1.15);
+    const r=(my*rnd(.7,1.3)-th*rnd(.7,1.3))/(my+th);w.prog=clamp(w.prog+r*35,-100,100);
+    S.milHP=Math.max(.4,S.milHP-.02*th/(my+th));n.mil=Math.max(1,n.mil*(1-.04*my/(my+th)));
+    if(w.prog>=100){endWar(w,'win');return true}
+    if(w.prog<=-100){endWar(w,'lose');return true}
+    if(S.month-w.m>=36){endWar(w,'peace');return true}}
+  // ¿alguien nos ataca?
+  if(S.month>=8&&S.month-S.world.lastWar>=12&&!S.world.wars.length){
+    for(const n of shuffle(NEIGH[C.id])){const w=S.world.n[n.id];if(w.own||w.pact)continue;const threat=w.mil/Math.max(1,myPower(true));
+      const p=w.att<0?clamp((threat-.7)*10,0,6)+.3:w.att===0?clamp((threat-1.2)*5,0,3):0;
+      if(chance(p)){S.world.lastWar=S.month;setSpeed(0,true);showEvent({id:'invasion',ctx:{nid:n.id}});S.nextEvent=Math.max(S.nextEvent,S.month+3);return true}}}
+  return false;
+}
+EVENTS.push({id:'invasion',cond:()=>false,title:ctx=>`¡${nDef(ctx.nid).name} nos declara la guerra!`,
+  text:ctx=>`Sus tropas cruzan la frontera. Su poder militar: ${Math.round(S.world.n[ctx.nid].mil)}. El tuyo para defenderte: ${myPower(true)}. Probabilidad de ganar: ${warOdds(nDef(ctx.nid),true)}%.`,opts:[
+  O('Defendernos',{war:'@nid'},'Movilizas al ejército. El país entero se une.'),
+  O('Pedir ayuda a otros países',{war:'@nid',weaken:.3},'Tus aliados mandan armas y sanciones. El enemigo llega más débil.',{dep:'ext',fail:{war:'@nid'},failR:'Nadie quiere meterse. Peleas solo.'}),
+  O('Pagar para evitar la guerra',{money:-30,pop:-4},'Pagas lo que piden. La gente lo ve como una humillación.')]});
+
+// tarjetas del mundo
+function renderWStrip(){const el=$('#wstrip');if(!el)return;const r=myRank();const d=S.rank0-r;
+  el.innerHTML=`<span>Economía <b>#${r}</b> del mundo ${d>0?`<span class="up">▲${d}</span>`:d<0?`<span class="down">▼${-d}</span>`:''}</span><span>Poder militar <b>${myPower()}</b></span>${S.world.wars.length?`<span class="down"><b>En guerra</b></span>`:''}<span style="color:var(--gold);font-weight:700">Mundo →</span>`}
+function renderWorld(){
+  const el=$('#world');if(!el)return;W();const C=cfg();const list=rankList();const r=list.findIndex(x=>x.me)+1;const d=S.rank0-r;const dy=S.rankY-r;
+  const rows=list.map((x,i)=>{const was=x.me?null:null;return `<div class="rrow ${x.me?'me':''}"><span class="n">${i+1}</span><span>${esc(x.name)}${x.me?' (tú)':''}</span><span class="g">${gdpFmt(x.gdp)}</span><span>${x.me&&dy>0?'<span class="up">▲</span>':x.me&&dy<0?'<span class="down">▼</span>':''}</span></div>`}).join('');
+  const tile=n=>{const w=S.world.n[n.id];const war=S.world.wars.find(x=>x.id===n.id);
+    const [tag,col]=w.own?['Tuyo','var(--gold)']:war?['En guerra','var(--bad)']:w.pact?['Pacto','var(--good)']:n.crisis?['En crisis','#e8ad3c']:w.att<0?['Hostil','var(--bad)']:w.att>0?['Amistoso','var(--good)']:['Neutral','var(--muted)'];
+    return `<button class="nt ${w.own?'own':''} ${war?'war':''}" style="grid-area:${n.id}" data-act="nation" data-id="${n.id}"><span class="nn">${esc(n.name)}</span><span class="ns">Poder ${w.own?'—':Math.round(w.mil)} · ${n.pop>=1?Math.round(n.pop)+' M':'100 mil'} hab.</span><span class="tag2" style="color:${col};border:1px solid ${col}">${tag}</span></button>`};
+  const wars=S.world.wars.map(w=>{const n=nDef(w.id);return `<div class="lvl"><div class="top"><b>Guerra contra ${esc(n.name)}</b><span class="muted" style="font-size:12px">${S.month-w.m} meses</span></div>
+    <div class="front"><i style="left:${50+w.prog/2}%"></i></div><div class="hint" style="display:flex;justify-content:space-between"><span>Pierdes</span><span>Tu poder ${myPower(w.def)} vs ${Math.round(S.world.n[w.id].mil)}</span><span>Ganas</span></div>
+    <button class="btn" data-act="npeace" data-id="${w.id}" style="justify-self:start;padding:6px 12px;font-size:13px">Pedir la paz</button></div>`}).join('');
+  el.innerHTML=`<div class="card"><div class="rankhead"><div class="big">#${r}</div><div class="sub">Economía del mundo de 20 que cuentan.<br>Empezaste en el <b>#${S.rank0}</b>${d>0?` · <span class="up">subiste ${d}</span>`:d<0?` · <span class="down">bajaste ${-d}</span>`:''}.<br>Meta: <b>${RANKGOAL[C.id]}</b>.</div></div>
+    <div class="stat3"><div><small>Economía</small><b>${gdpFmt(S.gdp).replace(' billones',' B').replace(' mil millones',' MM')}</b></div><div><small>Población</small><b>${Math.round(S.people)} M</b></div><div><small>Poder militar</small><b>${myPower()}</b></div></div>
+    <div class="rlist">${rows}</div><p class="fine" style="margin-top:8px">PIB aproximado en dólares. Crece si mejoras el empleo y el país; baja con guerras, deuda alta o dictadura. Si sumas países, sumas su economía.</p></div>
+   ${wars?`<div class="card" style="display:grid;gap:10px"><h3 style="font-size:17px">Guerras</h3>${wars}</div>`:''}
+   <div class="card"><div class="card-h"><h3>Mapa de la región</h3><span class="muted" style="font-size:12px">Toca un país</span></div>
+    <div class="wmap"><div class="nt yo"><span class="nn">${C.name}</span><span class="ns">Poder ${myPower()} · ${Math.round(S.people)} M hab.</span>${S.terr.length?`<span class="ns">+${S.terr.length} ${S.terr.length===1?'territorio':'territorios'}</span>`:''}</div>${NEIGH[C.id].map(tile).join('')}</div>
+    <p class="fine" style="margin-top:8px">Países inventados. Los que están en crisis aceptan unirse a ti; a los demás puedes ofrecerles un pacto o declararles la guerra.</p></div>`;
+}
+function showNation(id){
+  const n=nDef(id),w=S.world.n[id];const war=S.world.wars.find(x=>x.id===id);const C=cfg();
+  const unionCost=Math.round(n.pop*1.2+5),unionCh=Math.round(clamp(45+skill('ext')*.4+(S.pop-50)*.5+w.att*15,10,95)),pactCh=Math.round(clamp(30+skill('ext')*.5+w.att*20,5,95));
+  let acts='';
+  if(w.own)acts=`<p class="muted" style="margin:0">Ya es parte de ${C.name}.${S.terr.find(x=>x.id===id&&S.month-x.m<24)?' Todavía le mandas ayuda cada mes.':' Ya paga impuestos como cualquier región.'}</p>`;
+  else if(war)acts=`<button class="btn" data-act="npeace" data-id="${id}">Pedir la paz</button>`;
+  else{
+    if(n.crisis&&w.att>=0)acts+=`<button class="opt" data-act="nunion" data-id="${id}"><b>Invitar a unirse a ${C.name}</b><span class="chips"><span class="pc r money">Cuesta ${m$(unionCost)}</span><span class="pc n">Aceptan: ${unionCh}%</span><span class="pc g">+${gdpFmt(n.gdp)} de economía</span><span class="pc r">Ayuda cada mes por 2 años</span></span></button>`;
+    else if(n.crisis)acts+=`<p class="muted" style="margin:0;font-size:13px">Está en crisis, pero te ve como enemigo: no quiere unirse.</p>`;
+    else acts+=`<p class="muted" style="margin:0;font-size:13px">Le va bien: no le interesa unirse a nadie.</p>`;
+    if(!w.pact)acts+=`<button class="opt" data-act="npact" data-id="${id}"><b>Firmar un pacto de no agresión</b><span class="chips"><span class="pc r money">Cuesta ${m$(10)}</span><span class="pc n">Aceptan: ${pactCh}%</span><span class="pc g">No te atacarán</span></span></button>`;
+    acts+=`<button class="opt" data-act="nwar" data-id="${id}"><b>Declarar la guerra</b><span class="chips"><span class="pc n">Probabilidad de ganar: ${warOdds(n,false)}%</span><span class="pc r">−popularidad cada mes</span><span class="pc r">Cuesta dinero cada mes</span>${w.pact?'<span class="pc r">Rompes un pacto</span>':''}<span class="pc g">Si ganas, se une a tu país</span></span></button>`;
+  }
+  openModal(`<div class="eyebrow">${n.crisis?'En crisis':'Estable'} · ${w.att<0?'Hostil':w.att>0?'Amistoso':'Neutral'}${w.pact?' · Pacto firmado':''}</div><h3>${esc(n.name)}</h3><p class="muted" style="margin:0">${n.d}</p>
+   <div class="stat3"><div><small>Economía</small><b>${gdpFmt(n.gdp).replace(' billones',' B').replace(' mil millones',' MM')}</b></div><div><small>Población</small><b>${n.pop>=1?Math.round(n.pop)+' M':'100 mil'}</b></div><div><small>Poder militar</small><b>${w.own?'—':Math.round(w.mil)}</b></div></div>
+   <div class="opts" style="color:var(--text)">${acts}</div><button class="btn ghost" data-act="closemodal">Cerrar</button>`);
+}
+function act_union(id){const n=nDef(id),w=S.world.n[id];const cost=Math.round(n.pop*1.2+5);if(S.money<cost){closeModal();return toast('No te alcanza.','bad')}
+  spendMoney(cost);const ch=clamp(45+skill('ext')*.4+(S.pop-50)*.5+w.att*15,10,95);closeModal();
+  if(chance(ch)){annex(id,'union');toast(`${n.name} se une a tu país`,'good');confetti(80)}else{w.att=Math.max(-1,w.att-1);toast(`${n.name} dijo que no. El dinero ya se gastó en la negociación.`,'bad');post('noticia',`${n.name} rechaza unirse a ${myName()}.`,'bad')}
+  refresh()}
+function act_pact(id){const n=nDef(id),w=S.world.n[id];if(S.money<10){closeModal();return toast('No te alcanza.','bad')}spendMoney(10);closeModal();
+  if(chance(clamp(30+skill('ext')*.5+w.att*20,5,95))){w.pact=1;w.att=Math.max(w.att,0);toast(`Pacto firmado con ${n.name}`,'good');post('noticia',`${myName()} y ${n.name} firman un pacto de no agresión.`,'good')}else toast(`${n.name} no quiso firmar.`,'bad');refresh()}
+function act_nwar(id){closeModal();startWar(id,false);setView('world');refresh()}
+function act_npeace(id){const w=S.world.wars.find(x=>x.id===id);if(!w)return;closeModal();
+  if(w.prog>40)endWar(w,'win');else if(w.prog<-40)endWar(w,'lose');else endWar(w,'peace');refresh()}
+function armyLink(){return `<button class="wstrip" data-act="goarmy"><span>¿Militares, tanques o misiles? Están en la pestaña <b style="font-family:var(--f-body)">Ejército</b>.</span><span style="color:var(--gold);font-weight:700">Ver →</span></button>`}
+function armyShop(){W();const strongest=NEIGH[cfg().id].filter(n=>!S.world.n[n.id].own).sort((a,b)=>S.world.n[b.id].mil-S.world.n[a.id].mil)[0];
+  return `<div class="lvl"><div class="top"><b>Tu poder militar</b><span class="v">${myPower()}</span></div><div class="hint">Para defenderte: <b>${myPower(true)}</b>${S.milHP<1?` · tu ejército está al ${Math.round(S.milHP*100)}% después de pelear`:''}.${strongest?` El vecino más fuerte, ${strongest.name}, tiene <b>${Math.round(S.world.n[strongest.id].mil)}</b>.`:''} Cada compra cuesta mantenimiento cada mes.</div></div>`+
+   MIL.map(m=>{const c=S.army[m.id]||0;return `<div class="buy"><span class="ic" style="font-family:var(--f-display);font-weight:800;color:var(--gold)">${c?'×'+c:'—'}</span><h4>${m.name}</h4><div class="d">${m.d}</div>
+    <div class="act"><span class="price">${m$(m.cost)}</span><button class="btn" data-act="armybuy" data-id="${m.id}" data-cost="${m.cost}">Comprar</button></div>
+    <div class="fx">${m.pow?`<span class="dc g">+${m.pow} poder</span>`:''}${m.def?`<span class="dc g">+${m.def} al defenderte</span>`:''}<span class="dc r">${m$(m.up,true,1).replace('+','−')} al mes</span></div></div>`}).join('')}
+function act_armybuy(id){const m=MIL.find(x=>x.id===id);if(S.money<m.cost)return toast('No te alcanza. Puedes pedir prestado en «Préstamos».','bad');spendMoney(m.cost);S.army[id]=(S.army[id]||0)+1;
+  if(m.id==='soldados')S.bars.seg=clamp(S.bars.seg+1,0,100);S.ideo=clamp(S.ideo+1.5,-100,100);
+  toast(`Compraste: ${m.name}. Poder militar: ${myPower()}`,'good');renderShop();refresh()}
+
 /* ================= app: encabezado y barra de abajo ================= */
 let view='home', feedSeen='';
 const SVGI=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -2260,9 +2472,10 @@ const VIEWICON={
  map:SVGI('<path d="M9 4 3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5L9 4zM9 4v13.5M15 6.5V20"/>'),
  shop:SVGI('<circle cx="12" cy="12" r="8.5"/><path d="M12 6.5v11M14.8 9.2c-.4-.9-1.5-1.4-2.8-1.4-1.6 0-2.8.8-2.8 2s1.2 1.7 2.8 2.1 2.8.9 2.8 2.1-1.2 2-2.8 2c-1.3 0-2.4-.5-2.8-1.4"/>'),
  info:SVGI('<path d="M4 20h16M7 16.5v-5M12 16.5V7M17 16.5v-8"/>'),
+ globe:SVGI('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18"/>'),
  feed:SVGI('<path d="M4 5.5h16v11H10l-5 4v-4H4z"/><path d="M8 10h8M8 13h5"/>'),
 };
-function views(){return S.mode==='camp'?[['home','Campaña','camp'],['map','Mapa','map'],['shop','Gastar','shop'],['info','Cuentas','info'],['feed','Redes','feed']]:[['home','País','home'],['shop','Gastar','shop'],['info','Cuentas','info'],['feed','Redes','feed']]}
+function views(){return S.mode==='camp'?[['home','Campaña','camp'],['map','Mapa','map'],['shop','Gastar','shop'],['info','Cuentas','info'],['feed','Redes','feed']]:[['home','País','home'],['shop','Gastar','shop'],['world','Mundo','globe'],['info','Cuentas','info'],['feed','Redes','feed']]}
 function renderTabbar(){const el=$('#tabbar');if(!el)return;const f=S.feed[0];const fk=f?f.m+'|'+f.tx:'';if(view==='feed')feedSeen=fk;
   el.innerHTML=views().map(([id,l,ic])=>`<button data-act="view" data-v="${id}" aria-current="${view===id?'page':'false'}">${VIEWICON[ic]}<span>${l}</span>${id==='feed'&&fk&&fk!==feedSeen?'<i class="dot" aria-label="Hay publicaciones nuevas"></i>':''}</button>`).join('')}
 function setView(v){view=v;const g=$('.gm');if(g)g.dataset.view=v;renderTabbar();app.scrollTo(0,0)}
@@ -2305,6 +2518,13 @@ document.addEventListener('click',e=>{
     case 'repay':act_repay(d.v==='all'?'all':+d.v);break;
     case 'gopay':shopTab='deuda';renderShop();setView('shop');break;
     case 'view':setView(d.v);break;
+    case 'nation':showNation(d.id);break;
+    case 'nunion':act_union(d.id);break;
+    case 'npact':act_pact(d.id);break;
+    case 'nwar':act_nwar(d.id);break;
+    case 'npeace':act_npeace(d.id);break;
+    case 'armybuy':act_armybuy(d.id);break;
+    case 'goarmy':shopTab='ejercito';renderShop();setView('shop');break;
     case 'cross':act_cross(d.v);break;
     case 'reform-ok':closeModal();if(S.reformed)act_cross('run');else renderCross();break;
     case 'regbuy':act_regbuy(d.id);break;
