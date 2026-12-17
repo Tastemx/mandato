@@ -563,7 +563,7 @@ const COUNTRIES={
   pot:650,sal:{base:8364,fmt:v=>'$'+nf(v,0)+' al mes'},jub0:65,
   bars:{edu:45,sal:45,seg:35,emp:55},land:['#6f8b4f','#93955a','#b4a771'],
   phases:[{at:36,kind:'revocacion',title:'Revocación de mandato'},{at:72,kind:'sucesion',title:'Elección presidencial',final:true}],
-  termNote:'Sexenio de 6 años sin reelección. A los 3 años enfrentas la revocación de mandato; al final, tu partido pelea por seguir.',
+  termNote:'Sexenios de 6 años, con revocación de mandato a la mitad. En este juego puedes reelegirte una vez. Después, la Constitución no te deja seguir... a menos que la cambies.',
   partners:['Estados Unidos','Canadá','la Unión Europea','China','Japón'],
   disasters:[{t:'Huracán en la costa del Golfo',x:'Un huracán categoría 4 deja inundaciones en tres estados. Hay 40,000 personas damnificadas.'},{t:'Sismo de magnitud 7.4',x:'Un sismo fuerte sacude el centro del país. Hay edificios dañados y escuelas cerradas.'}],
   count:'Actas computadas',
@@ -573,7 +573,7 @@ const COUNTRIES={
   pot:420,sal:{base:7.25,fmt:v=>'US$'+nf(v,2)+' la hora'},jub0:67,
   bars:{edu:58,sal:50,seg:55,emp:60},land:['#4f7f56','#6a9a5e','#8db27a'],
   phases:[{at:48,kind:'reeleccion',title:'Elección presidencial'},{at:96,kind:'sucesion',title:'Elección presidencial',final:true}],
-  termNote:'Periodos de 4 años. Puedes reelegirte una vez; si ganas, recibes un presupuesto nuevo.',
+  termNote:'Periodos de 4 años. Puedes reelegirte una vez. Después, la Constitución te lo prohíbe... a menos que la cambies.',
   partners:['México','Canadá','la Unión Europea','Japón','el Reino Unido'],
   disasters:[{t:'Huracán en la costa sureste',x:'Un huracán categoría 4 deja a dos millones de personas sin luz y barrios enteros bajo el agua.'},{t:'Incendios forestales en el oeste',x:'Los incendios queman 400,000 hectáreas y obligan a evacuar pueblos enteros.'}],
   count:'Votos contados',
@@ -583,7 +583,7 @@ const COUNTRIES={
   pot:420,sal:{base:1184,fmt:v=>nf(v,0)+' € al mes'},jub0:66,
   bars:{edu:58,sal:68,seg:65,emp:40},land:['#8f8a55','#a99d63','#c4b47c'],
   phases:[{at:48,kind:'reeleccion',title:'Elecciones generales'},{at:96,kind:'reeleccion',title:'Elecciones generales',final:true}],
-  termNote:'Legislaturas de 4 años. Si ganas las generales, recibes un presupuesto nuevo para otra legislatura.',
+  termNote:'Legislaturas de 4 años, sin límite: mientras ganes las generales, sigues. Cada victoria trae presupuesto nuevo.',
   partners:['Estados Unidos','México','Marruecos','China','el Reino Unido'],
   disasters:[{t:'DANA en el Levante',x:'Una DANA descarga en horas la lluvia de un año. Hay pueblos inundados y miles de personas sin casa.'},{t:'Incendios en el noroeste',x:'Una ola de incendios arrasa montes en tres comunidades. Hay pueblos evacuados.'}],
   count:'Escrutado',
@@ -798,7 +798,8 @@ function monthly(){
   const progs=Object.keys(S.progs).filter(k=>S.progs[k]).reduce((s,k)=>s+PG[k].cost,0);
   const interest=S.debt*rate();
   const st=(STATE[S.cid]||[]).reduce((s,x)=>s+stMonthly(x),0);
-  return {tax,econ,team,jub,progs,interest,st,net:tax+econ+team+jub+st-progs-interest};
+  const regime=S.dict?2+(S.sancExtra||0)+(S.censor?.8:0)+(S.secret?1.5:0):0;
+  return {tax,econ,team,jub,progs,interest,st,regime,net:tax+econ+team+jub+st-progs-interest-regime};
 }
 function angerMult(){return [0,.7,.85,1,1.2][[90,70,50,22].indexOf(skill('int'))+1]}
 function popParts(){
@@ -811,9 +812,9 @@ function popParts(){
   const wear=-Math.min(10,S.month*(C.id==='mx'?.09:.14));
   const st=(STATE[S.cid]||[]).reduce((s,x)=>s+(stOn(x.id)?(x.popOn||0):0),0);
   const prom=(S.promises||[]).reduce((s,p)=>s+(p.st===1?1.5:p.st===2?-3:0),0);
-  return {country,progs,tax,debt,honey,wear,mood:S.mood,st,prom};
+  return {country,progs,tax,debt,honey,wear,mood:S.mood,st,prom,dict:S.dict?-12:0};
 }
-function popTarget(){const p=popParts();return clamp(50+S.adj+p.country+p.progs+p.tax+p.debt+p.honey+p.wear+p.mood+p.st+p.prom,2,97)}
+function popTarget(){const p=popParts();return clamp(50+S.adj+p.country+p.progs+p.tax+p.debt+p.honey+p.wear+p.mood+p.st+p.prom+p.dict,2,97)}
 function instantPop(v){S.mood+=v;S.pop=clamp(S.pop+v*.5,1,99)}
 function applyFx(fx,ctx){
   if(!fx)return;
@@ -826,6 +827,7 @@ function applyFx(fx,ctx){
   if(fx.build)startBuild(fx.build,true);
   if(fx.rate)S.rateExtra+=fx.rate;
   if(fx.stateOff&&S.state[fx.stateOff]){S.state[fx.stateOff].on=0;S.state[fx.stateOff].off=S.month}
+  if(fx.unrest)S.unrest=clamp((S.unrest||0)+fx.unrest,0,100);if(fx.loyal)S.loyal=clamp((S.loyal||0)+fx.loyal,0,100);if(fx.sanc)S.sancExtra=(S.sancExtra||0)+fx.sanc;if(fx.end)S.pendingEnd=fx.end;
 }
 // si no alcanza, el resto se vuelve deuda automática
 function spendMoney(n,auto){
@@ -871,11 +873,12 @@ function tickMonth(){
   if(S.weather>0)S.weather--;
   S.hist.push({m:S.month,pop:S.pop,money:S.money,debt:S.debt});
   monthlyPosts();checkPromises();
-  if(S.lowStreak>=3)return endGame('collapse');
-  const ph=C.phases[S.phaseIdx];
-  if(ph&&S.month>=ph.at){setSpeed(0);save();return startElection(ph)}
+  if(S.lowStreak>=3&&!S.dict)return endGame('collapse');
+  if(S.dict&&dictMonth())return refresh(true);
+  const ph=curPhase();
+  if(ph&&S.month>=ph.at){setSpeed(0);save();return ph.kind==='fin'?showCrossroads(ph):startElection(ph)}
   if(S.month>=S.nextEvent){S.nextEvent=S.month+Math.round(rnd(4,7));const ev=pickEvent();if(ev)showEvent(ev)}
-  if(ph&&ph.at-S.month===6&&!S.tips['c'+S.phaseIdx]){S.tips['c'+S.phaseIdx]=1;post('aviso',`Faltan 6 meses para la ${ph.title.toLowerCase()}. Lo que inaugures ahora se recordará en las urnas.`,'')}
+  if(ph&&ph.at-S.month===6&&!S.tips['g'+ph.at]){S.tips['g'+ph.at]=1;post('aviso',ph.kind==='fin'?`Faltan 6 meses para que termine tu mandato. Ve pensando qué vas a hacer.`:`Faltan 6 meses para la ${ph.title.toLowerCase()}. Lo que inaugures ahora se recordará en las urnas.`,'')}
   refresh(true);
 }
 function pickEvent(){
@@ -902,6 +905,7 @@ function post(kind,tx,mood){
 }
 function monthlyPosts(){
   if(!chance(70))return;
+  if(S.dict)return dictPosts();
   const opts=[];
   if(S.debt>S.pot0*.3)opts.push(['bad',pick([`¿Otra vez deuda? Esto lo van a pagar nuestros hijos.`,`Ya debemos ${m$(S.debt)}. ¿Y en qué se lo gastaron?`,`Con tanta deuda, ¿quién nos va a prestar después?`])]);
   if(S.tax>=4)opts.push(['bad','Me subieron los impuestos y en mi colonia no veo nada nuevo.']);
@@ -1102,7 +1106,7 @@ function sceneSVG(){
     const inner=p.done?ICON[p.icon]:constructionIcon(1-p.left/p.total);
     return `<g transform="translate(${s.x} ${s.y}) scale(${s.s})"><title>${esc(p.name)}${p.done?'':' · en construcción'}</title>${inner}</g>`};
   let rain='';if(S.weather>0){for(let i=0;i<46;i++){const x=Math.random()*640,d=rnd(.5,.9);rain+=`<line x1="${x}" x2="${x-6}" y1="-20" y2="0" stroke="#bcd4ea" stroke-width="1" opacity=".55"><animateTransform attributeName="transform" type="translate" values="0 0;-30 300" dur="${d}s" begin="${-Math.random()}s" repeatCount="indefinite"/></line>`}}
-  let crowd='';if(a<36||S.anger>=10){for(let i=0;i<16;i++){const x=262+i*7.5+rnd(-2,2),y=268+rnd(-3,3),d=rnd(.5,.9);crowd+=`<g transform="translate(${x} ${y})"><g><circle cy="-9" r="2" fill="#2b2b2b"/><rect x="-1.6" y="-7" width="3.2" height="7" fill="${pick(['#3a3a3a','#5a3d3d','#3d4a5a'])}"/>${i%3===0?`<line x1="1.6" y1="-7" x2="3.5" y2="-15" stroke="#666" stroke-width=".8"/><rect x="0.5" y="-21" width="9" height="6" fill="#f4f4f4"/><rect x="2" y="-19" width="6" height="1" fill="#c8432f"/>`:''}<animateTransform attributeName="transform" type="translate" values="0 0;0 -1.8;0 0" dur="${d}s" repeatCount="indefinite"/></g></g>`}}
+  let crowd='';if(a<36||S.anger>=10||(S.dict&&S.unrest>=45)){for(let i=0;i<16;i++){const x=262+i*7.5+rnd(-2,2),y=268+rnd(-3,3),d=rnd(.5,.9);crowd+=`<g transform="translate(${x} ${y})"><g><circle cy="-9" r="2" fill="#2b2b2b"/><rect x="-1.6" y="-7" width="3.2" height="7" fill="${pick(['#3a3a3a','#5a3d3d','#3d4a5a'])}"/>${i%3===0?`<line x1="1.6" y1="-7" x2="3.5" y2="-15" stroke="#666" stroke-width=".8"/><rect x="0.5" y="-21" width="9" height="6" fill="#f4f4f4"/><rect x="2" y="-19" width="6" height="1" fill="#c8432f"/>`:''}<animateTransform attributeName="transform" type="translate" values="0 0;0 -1.8;0 0" dur="${d}s" repeatCount="indefinite"/></g></g>`}}
   let fw='';if(a>=64){const cols=['#e8ad3c','#ff8fa3','#79abff','#7fe0b0'];for(let i=0;i<4;i++){const x=rnd(150,490),y=rnd(30,90);fw+=`<circle cx="${x}" cy="${y}" r="1" fill="none" stroke="${cols[i]}" stroke-width="2" stroke-dasharray="1.5 3"><animate attributeName="r" values="1;16" dur="1.6s" begin="${i*.7}s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;0" dur="1.6s" begin="${i*.7}s" repeatCount="indefinite"/></circle>`}}
   const cloud=(y,s,d,b,op)=>`<g opacity="${op}"><g transform="translate(0 ${y}) scale(${s})"><ellipse cx="0" cy="0" rx="26" ry="10" fill="#fff"/><ellipse cx="14" cy="-6" rx="16" ry="10" fill="#fff"/><ellipse cx="-12" cy="-4" rx="12" ry="8" fill="#fff"/></g><animateTransform attributeName="transform" type="translate" values="-80 0;720 0" dur="${d}s" begin="${b}s" repeatCount="indefinite"/></g>`;
   const gray=a<40?`<g opacity=".55">${[0,1,2,3].map(i=>`<ellipse cx="${80+i*160}" cy="${30+(i%2)*14}" rx="90" ry="22" fill="#4a5262"/>`).join('')}</g>`:'';
@@ -1116,15 +1120,15 @@ function sceneSVG(){
    <path d="M0 206 Q160 188 320 200 T640 196 L640 280 L0 280Z" fill="${land[1]}"/>
    <path d="M0 236 Q200 226 320 232 T640 230 L640 280 L0 280Z" fill="${land[2]}"/>
    ${[0,1,2,3,4,5,6,7].map(slot).join('')}<g transform="translate(320 222)">${palace(C.id)}</g>${[8,9,10,11,12,13,14,15].map(slot).join('')}
-   ${crowd}${rain}</svg>`;
+   ${S.dict?dictDecor():''}${crowd}${rain}</svg>`;
 }
 
 
 function renderScene(){
-  const k=JSON.stringify([Math.round(S.pop/4),S.projects.map(p=>[p.slot,p.done,p.left]),Math.floor(S.month/3),S.weather>0,S.anger>=10]);
+  const k=JSON.stringify([Math.round(S.pop/4),S.projects.map(p=>[p.slot,p.done,p.left]),Math.floor(S.month/3),S.weather>0,S.anger>=10,!!S.dict,Math.round((S.unrest||0)/15)]);
   if(k!==sceneKey||!$('#scene').innerHTML){sceneKey=k;$('#scene').innerHTML=sceneSVG()}
   const a=S.pop;const act=S.projects.filter(p=>!p.done);
-  const mood=S.anger>=10?'Hay marchas contra la deuda':a<30?'Hay protestas en la calle':a<45?'Ambiente tenso':a<62?'Ambiente tranquilo':'Ambiente de fiesta';
+  const mood=S.dict?(S.unrest>=60?'Rebelión en las calles':S.unrest>=35?'Miedo y descontento':'Calma vigilada'):S.anger>=10?'Hay marchas contra la deuda':a<30?'Hay protestas en la calle':a<45?'Ambiente tenso':a<62?'Ambiente tranquilo':'Ambiente de fiesta';
   $('#scenecap').innerHTML=`<span><b>${cfg().seat}</b> · ${mood}</span><span><b>${S.built}</b> obras terminadas${act.length?` · <b>${act.length}</b> en construcción`:''}</span>`;
   $('#blist').innerHTML=act.length?act.map(p=>{const o=OB[p.id];return `<div class="bl"><div class="t"><span>${esc(o.name)}</span><span>faltan ${p.left} ${p.left===1?'mes':'meses'}</span></div><div class="prog2"><i style="width:${Math.max(4,(1-p.left/p.total)*100)}%"></i></div></div>`}).join(''):'';
 }
@@ -1158,8 +1162,8 @@ function flyChip(k,d){const el=document.querySelector(`[data-k="${k}"]`);if(!el)
   const good=k==='debt'?d<0:d>0;c.className='flychip '+(good?'good':'bad');
   c.textContent=(k==='money'||k==='debt')?m$(d,true):(d>0?'+':'−')+(Math.abs(d)<1?nf(Math.abs(d),1):Math.round(Math.abs(d)));el.appendChild(c);setTimeout(()=>c.remove(),1800)}
 function renderClock(tick){
-  if(!$('#topbar'))return;if(S.mode==='camp')return cClock(tick);const C=cfg();const ph=C.phases[S.phaseIdx];const left=ph?ph.at-S.month:0;const dl=dateLbl(S.month);
-  $('#topbar').innerHTML=`<div class="hrow"><span class="flag ${C.id}"></span><div class="hname"><b>${esc(S.title)}${S.name?' '+esc(S.name):''}</b><span>${ph?`<b>${ph.title}</b> en ${left} ${left===1?'mes':'meses'}`:C.office}</span></div>
+  if(!$('#topbar'))return;if(S.mode==='camp')return cClock(tick);const C=cfg();const ph=curPhase();const left=ph?ph.at-S.month:0;const dl=dateLbl(S.month);
+  $('#topbar').innerHTML=`<div class="hrow"><span class="flag ${C.id}"></span><div class="hname"><b>${esc(S.title)}${S.name?' '+esc(S.name):''}</b><span>${S.dict?`<b style="color:var(--bad)">Dictadura</b> · ${dictYrs()} sin elecciones`:ph?`<b>${ph.title}</b> en ${left} ${left===1?'mes':'meses'}`:C.office}</span></div>
     <div class="cal ${tick?'tick':''}"><div class="mo">${dl.mo}</div><div class="yr">${dl.yr}</div></div></div>
    <div class="hrow"><span class="pill" data-k="pop" style="color:${colorFor(S.pop)}"><small>Pop.</small>${Math.round(S.pop)}%</span><span class="pill" data-k="money" style="color:var(--gold)">${m$(S.money)}</span>${speedBtns()}</div>
    ${S.speed===0?'<div class="phint">En pausa: gasta lo que quieras y dale ▶</div>':''}
@@ -1170,15 +1174,16 @@ function renderHud(){
   const b=monthly();const circ=2*Math.PI*30;
   $('#hud').innerHTML=`
    <div class="k popk" data-k="pop"><svg class="ring" viewBox="0 0 76 76" aria-hidden="true"><circle class="bg" cx="38" cy="38" r="30"/><circle class="fg" cx="38" cy="38" r="30" stroke="${colorFor(S.pop)}" stroke-dasharray="${circ}" stroke-dashoffset="${circ*(1-S.pop/100)}"/></svg>
-    <div><div class="lb">Popularidad</div><div class="vl">${Math.round(S.pop)}%</div><div class="tr">${S.pop>50?'Hoy ganarías':'Hoy perderías'} la elección</div></div></div>
+    <div><div class="lb">Popularidad</div><div class="vl">${Math.round(S.pop)}%</div><div class="tr">${S.dict?'Ya no hay elecciones':(S.pop>50?'Hoy ganarías':'Hoy perderías')+' la elección'}</div></div></div>
    <div class="k" data-k="money"><div class="lb">Dinero disponible</div><div class="vl money-big">${m$(S.money)}</div><div class="tr">${b.net<-.05?`Gastos fijos: ${m$(b.net,true,1)} al mes`:b.net>.05?`Entran ${m$(b.net,true,1)} al mes`:'Sin gastos fijos'}</div></div>
    <div class="k" data-k="debt"><div class="lb">Deuda</div><div class="vl" style="color:${S.debt>0?'var(--bad)':'inherit'}">${m$(S.debt)}</div><div class="tr anger" style="color:${S.anger>=1?'var(--bad)':'var(--muted)'}">${S.debt>0?`Enojo de la gente: −${Math.round(-popParts().debt)} de popularidad`:'Sin deuda. La gente tranquila.'}</div>${S.debt>0?'<button class="btn" data-act="gopay" style="padding:5px 10px;font-size:12.5px;margin-top:4px;justify-self:start">Pagar deuda →</button>':''}</div>
    <div class="k bars">${Object.keys(BARS).map(k=>`<div class="rb" data-k="${k}"><div class="top"><span>${BARS[k]}</span><b>${Math.round(S.bars[k])}</b></div><div class="bar"><i style="width:${S.bars[k]}%;background:${colorFor(S.bars[k])}"></i></div></div>`).join('')}</div>`;
+  if(S.dict)$('#hud').insertAdjacentHTML('beforeend',regimeCard());
 }
 function renderWhy(){
-  const b=monthly();const ml=[[`Impuestos (${TAXN[S.tax].toLowerCase()})`,b.tax],['Economía: más empleo, más recaudación',b.econ],['Tu equipo de Hacienda',b.team],['Edad de jubilación',b.jub],['Decisiones de Estado',b.st],['Programas sociales',-b.progs],['Intereses de la deuda',-b.interest]].filter(l=>Math.abs(l[1])>=.05);
+  const b=monthly();const ml=[[`Impuestos (${TAXN[S.tax].toLowerCase()})`,b.tax],['Economía: más empleo, más recaudación',b.econ],['Tu equipo de Hacienda',b.team],['Edad de jubilación',b.jub],['Decisiones de Estado',b.st],['Programas sociales',-b.progs],['Intereses de la deuda',-b.interest],['Sanciones, censura y policía secreta',-b.regime]].filter(l=>Math.abs(l[1])>=.05);
   const money=`<h3 style="margin-top:6px">Dinero que entra y sale cada mes</h3>`+(ml.length?ml.map(l=>`<div class="ln"><span>${l[0]}</span><span style="color:${l[1]>0?'var(--good)':'var(--bad)'}">${m$(l[1],true,1)}</span></div>`).join(''):'<div class="ln"><span>Nada por ahora. Sube impuestos o el empleo para que entre dinero.</span></div>')+`<div class="ln" style="border-top:1px solid var(--line);padding-top:4px"><b>Total al mes</b><b style="color:${b.net<0?'var(--bad)':'var(--good)'}">${m$(b.net,true,1)}</b></div>`;
-  const p=popParts();const lines=[['Cómo está el país (las 4 barras)',p.country],['Programas sociales activos',p.progs],['Decisiones de Estado',p.st],['Impuestos',p.tax],['Enojo por la deuda',p.debt],['Luna de miel',p.honey],['Desgaste del poder',p.wear],['Obras y noticias recientes',p.mood],['Promesas de campaña',p.prom]];
+  const p=popParts();const lines=[['Cómo está el país (las 4 barras)',p.country],['Programas sociales activos',p.progs],['Decisiones de Estado',p.st],['Impuestos',p.tax],['Enojo por la deuda',p.debt],['Luna de miel',p.honey],['Desgaste del poder',p.wear],['Obras y noticias recientes',p.mood],['Promesas de campaña',p.prom],['Dictadura: la gente no te eligió',p.dict]];
   $('#why').innerHTML=`<h3>Hacia dónde va tu popularidad: ${Math.round(popTarget())}%</h3>`+lines.filter(l=>Math.abs(l[1])>=.5).map(l=>`<div class="ln"><span>${l[0]}</span><span style="color:${l[1]>0?'var(--good)':'var(--bad)'}">${l[1]>0?'+':'−'}${nf(Math.abs(l[1]),1)}</span></div>`).join('')+money;
 }
 function renderFeed(){
@@ -1195,9 +1200,10 @@ function dchips(eff,pop,ideo){const o=[];for(const k in eff)o.push(`<span class=
   if(ideo&&Math.abs(ideo)>=2)o.push(`<span class="dc n">${ideo<0?'Izquierda':'Derecha'}</span>`);return o.join('')}
 function renderShop(){
   const el=$('#shop');if(!el)return;if(S.mode==='camp')return cShop();
-  const tabs=[['obras','Construir'],['programas','Programas'],['estado','Decisiones de Estado'],['politicas','Impuestos y leyes'],['deuda','Préstamos']];
+  const tabs=[...(S.dict?[['regimen','Régimen']]:[]),['obras','Construir'],['programas','Programas'],['estado','Decisiones de Estado'],['politicas','Impuestos y leyes'],['deuda','Préstamos']];
+  if(shopTab==='regimen'&&!S.dict)shopTab='obras';
   let body='';
-  if(shopTab==='obras'){
+  if(shopTab==='regimen'){body=regimeShop()}else if(shopTab==='obras'){
     const cats=[...new Set(OBRAS.map(o=>o.cat))];
     body=cats.map(c=>`<div class="catl">${c}</div>`+OBRAS.filter(o=>o.cat===c).map(o=>{const n=S.count[o.id]||0;const bld=S.projects.filter(p=>p.id===o.id&&!p.done).length;
       return `<div class="buy"><span class="ic">${ICONBOX(o.icon)}</span><h4>${o.name}</h4><div class="d">${o.d} Tarda ${o.months} ${o.months===1?'mes':'meses'}.${n?` Hechas: ${n}.`:''}${bld?` En obra: ${bld}.`:''}</div>
@@ -1214,9 +1220,9 @@ function renderShop(){
       if(x.pop)ch.push(`<span class="dc ${x.pop>0?'g':'r'}">${x.pop>0?'+':'−'}${Math.abs(x.pop)} popularidad</span>`);for(const k in (x.eff||{}))ch.push(`<span class="dc ${x.eff[k]>0?'g':'r'}">${x.eff[k]>0?'+':'−'}${Math.abs(x.eff[k])} ${BARS[k]}</span>`);
       for(const k in (x.drift||{}))ch.push(`<span class="dc ${x.drift[k]>0?'g':'r'}">${BARS[k]} ${x.drift[k]>0?'sube':'baja'} cada mes${x.after&&x.after.drift?' al principio':''}</span>`);
       if(x.after&&x.after.drift)for(const k in x.after.drift)ch.push(`<span class="dc ${x.after.drift[k]>0?'g':'r'}">Después de ${x.after.m} meses: ${BARS[k]} ${x.after.drift[k]>0?'sube':'baja'}</span>`);
-      if(x.vote)ch.push(`<span class="dc n">Congreso: ${voteChance(x)}% de que pase</span>`);if(x.ideo&&Math.abs(x.ideo)>=2)ch.push(`<span class="dc n">${x.ideo<0?'Izquierda':'Derecha'}</span>`);if(x.events)ch.push('<span class="dc n">Trae consecuencias</span>');
+      if(x.vote)ch.push(S.dict?'<span class="dc n">Sin Congreso: se aprueba directo</span>':`<span class="dc n">Congreso: ${voteChance(x)}% de que pase</span>`);if(x.ideo&&Math.abs(x.ideo)>=2)ch.push(`<span class="dc n">${x.ideo<0?'Izquierda':'Derecha'}</span>`);if(x.events)ch.push('<span class="dc n">Trae consecuencias</span>');
       return `<div class="buy ${on?'on':''}"><span class="ic" style="font-family:var(--f-display);font-weight:800;font-size:12px;color:${on?'var(--good)':'var(--muted)'}">${on?'EN<br>MARCHA':'—'}</span><h4>${x.name}</h4><div class="d">${x.d} <i>${x.note}</i></div>
-       <div class="act">${on?`<span class="price" style="font-size:12px;color:var(--good)">Desde hace ${S.month-s.m} meses</span><button class="btn danger" data-act="stoff" data-id="${x.id}">Dar marcha atrás</button>`:wait?`<span class="need">El Congreso la rechazó. Otra vez en ${s.retry-S.month} meses</span>`:`${x.cost?`<span class="price">${m$(x.cost)}</span>`:''}<button class="btn" data-act="state" data-id="${x.id}" ${x.cost?`data-cost="${x.cost}"`:''}>${x.vote?'Enviar al Congreso':'Aprobar'}</button>`}</div>
+       <div class="act">${on?`<span class="price" style="font-size:12px;color:var(--good)">Desde hace ${S.month-s.m} meses</span><button class="btn danger" data-act="stoff" data-id="${x.id}">Dar marcha atrás</button>`:wait?`<span class="need">El Congreso la rechazó. Otra vez en ${s.retry-S.month} meses</span>`:`${x.cost?`<span class="price">${m$(x.cost)}</span>`:''}<button class="btn" data-act="state" data-id="${x.id}" ${x.cost?`data-cost="${x.cost}"`:''}>${x.vote&&!S.dict?'Enviar al Congreso':'Aprobar'}</button>`}</div>
        <div class="fx">${ch.join('')}</div></div>`}).join('');
   }else if(shopTab==='politicas'){
     const C=cfg();const cd=k=>(S.cd[k]||-99)>S.month-3;
@@ -1267,7 +1273,7 @@ function act_state(id){
     if(x.ideo){S.ideo=clamp(S.ideo+x.ideo*2.5,-100,100);S.decisions++}if(x.build)startBuild(x.build,true);
     post('noticia',`El gobierno aprueba: ${x.name.toLowerCase()}.`,'');post('gente',x.pop>=0?pick([`¡${x.name}! Por fin alguien se atreve.`,`${x.name}: ya veremos si funciona.`]):pick([`¿${x.name}? Esto va a salir caro para la gente.`,`No estoy de acuerdo con ${x.name.toLowerCase()}.`]),x.pop>=0?'good':'bad');
     toast(`Aprobado: ${x.name}`,'good');renderShop();refresh()};
-  if(!x.vote)return go();
+  if(!x.vote||S.dict)return go();
   const ch=voteChance(x);const pass=chance(ch);const yes=pass?Math.round(rnd(51,51+ch*.4)):Math.round(rnd(25,49));
   openModal(`<div class="eyebrow">Votación en el Congreso</div><h3>${x.name}</h3><p class="muted" style="margin:0">Probabilidad de aprobarla: ${ch}%</p>
    <div class="racer"><div class="top"><span>A favor</span><span class="num mono" id="vy">0%</span></div><div class="bar"><i id="vb" style="width:0;background:var(--good);transition:width 1.6s cubic-bezier(.2,.8,.2,1)"></i></div></div>
@@ -1291,8 +1297,10 @@ function optChips(o){const fx=o.fx||{};const out=[];const ch=(c,t)=>out.push(`<s
   if(fx.prog)ch('r money',`${m$(PG[fx.prog].cost,true,1).replace('+','−')} al mes`);
   if(fx.rate)ch('r','Intereses más caros');
   if(fx.stateOff)ch('n','Se cancela la medida');
+  if(fx.unrest)ch(fx.unrest<0?'g':'r',`${fx.unrest>0?'+':'−'}${Math.abs(fx.unrest)} descontento`);if(fx.loyal)ch(fx.loyal>0?'g':'r',`${fx.loyal>0?'+':'−'}${Math.abs(fx.loyal)} lealtad del ejército`);if(fx.sanc)ch('r','Más sanciones');
+  if(fx.end)ch('r',fx.end==='free'?'Vas a elecciones libres':'Se acaba tu gobierno');if(o.fail&&o.fail.end==='coup')ch('r','Si sale mal, te derrocan');
   if(o.dep)ch('n',`Depende de ${DEPN[o.dep]} ${starsHTML(S.cabinet[o.dep].st)}`);
-  if(o.risk)ch('n','Arriesgado');if(fx.fire)ch('n','Eliges reemplazo');
+  if(o.risk)ch('n',typeof o.risk==='function'?`Sale bien: ${Math.round(clamp(o.risk(),1,99))}%`:'Arriesgado');if(fx.fire)ch('n','Eliges reemplazo');
   if(fx.money<0&&S.money+fx.money<0)ch('r','Te endeudas');
   return out.join('')}
 function showEvent(ev){
@@ -1302,17 +1310,17 @@ function showEvent(ev){
 }
 function evChoose(i){
   const d=evDef(curEv);const o=d.opts[i];let fx=o.fx,r=T(o.r,curEv.ctx),ok=true;
-  if(o.dep)ok=chance(skill(o.dep));else if(o.risk)ok=chance(o.risk);
+  if(o.dep)ok=chance(skill(o.dep));else if(o.risk)ok=chance(typeof o.risk==='function'?o.risk():o.risk);
   if(!ok){fx=o.fail||{};r=T(o.failR,curEv.ctx)}
   if(fx.fire==='@post')fx={...fx,fire:curEv.ctx.post};
   const camp=S.mode==='camp';if(camp)capply(fx,curEv.ctx);else applyFx(fx,curEv.ctx);
   post('noticia',`${T(d.title,curEv.ctx)}: ${camp?'tu campaña':'el gobierno'} decidió «${o.l.toLowerCase()}».`,ok?'':'bad');
   const box=modal.querySelector('.modal');box.querySelector('.opts').querySelectorAll('.opt').forEach((b,j)=>{if(j!==i)b.remove();else{b.classList.add('chosen');b.disabled=true}});
   box.querySelector('.ask').remove();
-  box.insertAdjacentHTML('beforeend',`<p class="result">${ok?'':'<b class="r">Salió mal. </b>'}${esc(r)}</p><button class="btn primary" data-act="evdone" data-fire="${fx.fire||''}">${fx.fire?'Elegir reemplazo →':camp?'Seguir en campaña →':'Seguir gobernando →'}</button>`);
+  box.insertAdjacentHTML('beforeend',`<p class="result">${ok?'':'<b class="r">Salió mal. </b>'}${esc(r)}</p><button class="btn primary" data-act="evdone" data-fire="${fx.fire||''}">${fx.fire?'Elegir reemplazo →':S.pendingEnd?'Continuar →':camp?'Seguir en campaña →':'Seguir gobernando →'}</button>`);
   box.querySelector('[data-act=evdone]').focus({preventScroll:true});refresh();
 }
-function evDone(fire){closeModal();curEv=null;if(fire)return showPicker(fire);refresh()}
+function evDone(fire){closeModal();curEv=null;if(S.pendingEnd){const k=S.pendingEnd;S.pendingEnd=null;return k==='free'?freeElection():endGame(k)}if(fire)return showPicker(fire);refresh()}
 function showPicker(post){
   const D=TD();const cur=S.cabinet[post];const av=S.stars+cur.cost;
   openModal(`<div class="eyebrow">${D.posts[post]}</div><h3>Elige reemplazo</h3>
@@ -1331,7 +1339,7 @@ const DEBATE=[
  {q:'¿Y las pensiones?',a:[['Pensión para todos pagada por el Estado',-1],['Cambios poco a poco',0],['Que cada quien ahorre para su retiro',1]]},
 ];
 function startElection(ph){
-  S.stage='election';app.scrollTo(0,0);
+  S.stage='election';S.elPh=ph;app.scrollTo(0,0);
   const dq={q:'¿Qué hizo con el dinero del país?',a:[]};
   dq.a=[[`Construí ${S.built} obras y no endeudé al país`,S.built>=6&&S.debt<S.pot0*.2?'rec+':'rec-'],[`Pedí prestado para invertir en la gente`,S.debt>=S.pot0*.2?'rec+':'rec-'],[`Lo cuidé: no gasté de más`,S.spent<S.pot0*.5?'rec+':'rec-']];
   EL={ph,step:0,qs:shuffle([dq,...shuffle(DEBATE).slice(0,2)]),bonus:0,fb:''};save();renderElection();
@@ -1345,7 +1353,7 @@ function attackLine(){
 }
 function renderElection(){
   const C=cfg();const ph=EL.ph;
-  const sub={revocacion:'La gente vota si sigues en el cargo la segunda mitad del sexenio.',reeleccion:'Buscas un segundo periodo. Primero, el debate.',sucesion:'Tu partido busca seguir en el poder con tu legado como bandera.'}[ph.kind];
+  const sub={revocacion:'La gente vota si sigues en el cargo la segunda mitad del sexenio.',reeleccion:S.term>=2?'Buscas un periodo más. Primero, el debate.':'Buscas un segundo periodo. Primero, el debate.',transicion:'Convocaste elecciones libres. Si pierdes, entregas el poder.',sucesion:'Tu partido busca seguir en el poder con tu legado como bandera.'}[ph.kind];
   if(EL.step<3){const q=EL.qs[EL.step];
     app.innerHTML=`<section class="el"><div><div class="eyebrow">${C.name} · ${ph.kind==='revocacion'?'Mensaje a la nación':'Debate'} · pregunta ${EL.step+1} de 3</div><h2>${ph.title}</h2><p class="muted" style="margin:6px 0 0">${sub} Tu popularidad: <b>${Math.round(S.pop)}%</b> · te ven de <b>${ideoLabel().toLowerCase()}</b>.</p></div>
      ${EL.step===0?`<p class="attack"><b>Tu rival:</b> ${attackLine()}</p>`:''}${EL.fb?`<div class="fb">${EL.fb}</div>`:''}
@@ -1365,7 +1373,7 @@ function answerDebate(i){
 }
 function runCount(){
   const C=cfg();const ph=EL.ph;
-  let share=ph.kind==='revocacion'?S.pop+6+EL.bonus*.5:S.pop+EL.bonus-(ph.kind==='sucesion'?2:0);
+  let share=ph.kind==='revocacion'?S.pop+6+EL.bonus*.5:S.pop+EL.bonus-(ph.kind==='transicion'?6:0);
   share=clamp(share+rnd(-2,2),15,85);const win=share>50;EL.share=share;EL.win=win;
   const me=ph.kind==='revocacion'?'Que siga en el cargo':ph.kind==='sucesion'?'Candidatura de tu partido':`${S.title}${S.name?' '+S.name:''}`;
   const them=ph.kind==='revocacion'?'Que se vaya':'Oposición';
@@ -1379,7 +1387,7 @@ function runCount(){
     <div class="counted" id="cnt">${C.count}: 0%</div></div>
    <div id="elres" style="display:grid;gap:14px;justify-items:center"></div></section>`;
   const dur=REDUCED?100:4200;const t0=performance.now();const wob=rnd(2,5)*(Math.random()<.5?-1:1);
-  const step=t=>{const p=Math.min(1,(t-t0)/dur);const e=1-Math.pow(1-p,2);const cur=clamp(share+wob*(1-p)*Math.sin(p*9),5,95);
+  const step=t=>{if(!$("#r1"))return;const p=Math.min(1,(t-t0)/dur);const e=1-Math.pow(1-p,2);const cur=clamp(share+wob*(1-p)*Math.sin(p*9),5,95);
     $('#r1').textContent=nf(cur,1)+'%';$('#r2').textContent=nf(100-cur,1)+'%';$('#b1').style.width=(cur*e)+'%';$('#b2').style.width=((100-cur)*e)+'%';$('#cnt').textContent=`${C.count}: ${nf(p*100,0)}%`;
     if(p<1)requestAnimationFrame(step);else{
       const newPot=win&&!ph.final&&ph.kind!=='revocacion';const nb=nextBudget();EL.nb=nb;const showB=win&&!ph.final;
@@ -1405,10 +1413,12 @@ function budgetHTML(nb,mx){
 }
 function afterElection(){
   const C=cfg();const ph=EL.ph;S.elections.push({m:S.month,title:ph.title,share:EL.share,win:EL.win});
-  if(!EL.win)return endGame('lost');if(ph.final)return endGame('won');
+  if(!EL.win)return endGame(ph.kind==='transicion'?'transfer':'lost');
+  if(ph.kind==='transicion'){S.dict=0;S.title=S.title0||S.title;S.censor=S.secret=false;if(shopTab==='regimen')shopTab='obras';post('noticia','Vuelve la democracia: el gobierno gana unas elecciones libres.','good')}
+  S.reformFailed=0;S.crossPh=null;
   const nb=EL.nb||nextBudget();
-  S.phaseIdx++;if(ph.kind!=='revocacion'){S.term++;S.money+=nb.pot;S.pot0=nb.pot;post('aviso',`Nuevo periodo, nuevo presupuesto de ${m$(nb.pot)}. Tienes ${m$(S.money)} en total.`,'')}
-  else{S.money=Math.max(0,S.money+nb.adj);post('aviso',nb.adj>=0?`Hacienda recaudó más de lo esperado: +${m$(nb.adj)} para la segunda mitad.`:`Hacienda recorta el presupuesto: ${m$(nb.adj,true)} por cómo va la economía.`,nb.adj>=0?'good':'bad')}
+  if(ph.kind!=='revocacion'){S.term++;S.termStart=S.month;S.midDone=0;S.money+=nb.pot;S.pot0=nb.pot;post('aviso',`Nuevo periodo, nuevo presupuesto de ${m$(nb.pot)}. Tienes ${m$(S.money)} en total.`,'')}
+  else{S.midDone=1;S.money=Math.max(0,S.money+nb.adj);post('aviso',nb.adj>=0?`Hacienda recaudó más de lo esperado: +${m$(nb.adj)} para la segunda mitad.`:`Hacienda recorta el presupuesto: ${m$(nb.adj,true)} por cómo va la economía.`,nb.adj>=0?'good':'bad')}
   S.mood+=5;S.stage='game';S.speed=0;EL=null;lastSnap=null;view='home';renderGame();app.scrollTo(0,0);overlay('¡Sigues!',ph.title,`Ganaste con ${nf(S.elections[S.elections.length-1].share,1)}%`);save();
 }
 
@@ -1431,11 +1441,11 @@ function endGame(kind){
   S.stage='end';S.endKind=kind;S.speed=0;save();
   const C=cfg();const h=S.hist;const wins=S.elections.filter(e=>e.win).length;
   const avg=o=>(o.edu+o.sal+o.seg+o.emp)/4;
-  let score=40+(S.pop-50)*.9+(avg(S.bars)-avg(C.bars))*.8+wins*10-Math.min(20,S.debt/S.pot0*15)+(kind==='collapse'?-25:0)+(kind==='won'?6:0);
+  let score=40+(S.pop-50)*.9+(avg(S.bars)-avg(C.bars))*.8+wins*10-Math.min(20,S.debt/S.pot0*15)+(kind==='collapse'?-25:0)+(kind==='won'||kind==='retired'?6:0)-(S.dictStart!=null?20:0)-(kind==='coup'?15:0);
   const grade=score>=88?'A+':score>=76?'A':score>=64?'B':score>=52?'C':score>=40?'D':'F';
-  const leg=S.built>=12?'Gran obra pública':S.debt>S.pot0?'El gobierno de la deuda':S.debt===0&&S.built>=6?'Finanzas sanas':S.bars.seg-C.bars.seg>15?'Mano firme':S.bars.edu-C.bars.edu>15?'La educación primero':Object.values(S.progs).filter(Boolean).length>=5?'Gobierno de programas sociales':S.pop>62?'Cercanía con la gente':'Un gobierno de paso';
-  const head={won:'Misión cumplida',lost:'Fin del mandato',collapse:'Tu gobierno cayó'}[kind];
-  const why=kind==='collapse'?(C.id==='es'?'Tu popularidad pasó tres meses por debajo de 15%. El Congreso aprobó una moción de censura.':'Tu popularidad pasó tres meses por debajo de 15%. Sin apoyo, presentaste tu renuncia.'):
+  const leg=S.dictStart!=null?(kind==='transfer'?'De la dictadura a la democracia':'Dictadura'):S.built>=12?'Gran obra pública':S.debt>S.pot0?'El gobierno de la deuda':S.debt===0&&S.built>=6?'Finanzas sanas':S.bars.seg-C.bars.seg>15?'Mano firme':S.bars.edu-C.bars.edu>15?'La educación primero':Object.values(S.progs).filter(Boolean).length>=5?'Gobierno de programas sociales':S.pop>62?'Cercanía con la gente':'Un gobierno de paso';
+  const head={won:'Misión cumplida',lost:'Fin del mandato',collapse:'Tu gobierno cayó',retired:'Te retiras',coup:'Te derrocaron',exile:'Huiste del país',eterno:'Eterno en el poder',transfer:'Entregaste el poder'}[kind];
+  const why=kind==='retired'?`Entregas la banda después de ${Math.floor(S.month/12)} años en el poder.`:kind==='coup'?`Un golpe de Estado te sacó del poder después de ${dictYrs()} de dictadura.`:kind==='exile'?'Saliste del país de noche, antes de que te atraparan. Vives lejos, sin poder.':kind==='eterno'?'Gobernaste 20 años sin elecciones. Nadie logró sacarte, pero el país quedó marcado.':kind==='transfer'?'Convocaste elecciones libres y las perdiste. Entregas el poder en paz.':kind==='collapse'?(C.id==='es'?'Tu popularidad pasó tres meses por debajo de 15%. El Congreso aprobó una moción de censura.':'Tu popularidad pasó tres meses por debajo de 15%. Sin apoyo, presentaste tu renuncia.'):
     kind==='lost'?`Perdiste: ${S.elections[S.elections.length-1].title}.`:(C.id==='us'?'Terminaste tus dos periodos y tu partido retuvo la presidencia.':C.id==='mx'?'Terminaste el sexenio y tu partido ganó la elección.':'Ganaste dos elecciones generales seguidas.');
   const y=Math.floor(S.month/12);
   const row=(l,a0,a1,f,inv)=>{const d=a1-a0;const good=inv?d<0:d>0;return `<tr><td>${l}</td><td>${f(a0)}</td><td>${f(a1)}</td><td style="color:${Math.abs(d)<.5?'inherit':good?'var(--good)':'var(--bad)'}">${d>=0?'+':'−'}${f(Math.abs(d))}</td></tr>`};
@@ -1967,7 +1977,7 @@ function coptChips(o){const fx=o.fx||{};const out=[];const ch=(c,t)=>out.push(`<
   if(fx.psup)ch(fx.psup>0?'g':'r',`${fx.psup>0?'+':'−'}${Math.abs(fx.psup)} en tu partido`);
   if(fx.promise)ch('n','Nueva promesa');if(fx.alianza)ch('g','Se suman sus votantes');
   if(o.dep)ch('n',`Depende de ${DEPN[o.dep]} ${starsHTML(S.cabinet[o.dep].st)}`);
-  if(o.risk)ch('n','Arriesgado');if(fx.fire)ch('n','Eliges reemplazo');
+  if(o.risk)ch('n',typeof o.risk==='function'?`Sale bien: ${Math.round(clamp(o.risk(),1,99))}%`:'Arriesgado');if(fx.fire)ch('n','Eliges reemplazo');
   return out.join('')}
 
 /* --- interna, debates, elección --- */
@@ -2127,6 +2137,120 @@ function renderProms(){const el=$('#proms');if(!el)return;const dl=promDeadline(
 }
 
 
+
+/* ================= reelección, Constitución y dictadura ================= */
+function dictYrs(){const m=S.month-S.dictStart;const y=Math.floor(m/12);return y>=1?`${y} ${y===1?'año':'años'}`:`${m} ${m===1?'mes':'meses'}`}
+function termLen(){return cfg().id==='mx'?72:48}
+function tStart(){if(S.termStart==null)S.termStart=(S.term-1)*termLen();return S.termStart}
+function curPhase(){
+  if(S.mode==='camp'||S.dict)return null;const C=cfg();const ts=tStart(),T=termLen();
+  if(C.id==='mx'&&!S.midDone&&S.month<=ts+36)return {at:ts+36,kind:'revocacion',title:'Revocación de mandato'};
+  const limit=C.id!=='es'&&S.term>=2&&!S.reformed;
+  if(limit||S.reformed||(C.id==='es'&&S.term>=3))return {at:ts+T,kind:'fin',title:limit&&S.term===2?'Fin de tu segundo mandato':'Fin de tu mandato',limit};
+  return {at:ts+T,kind:'reeleccion',title:C.id==='es'?'Elecciones generales':'Elección presidencial'};
+}
+function reformChance(){return Math.round(clamp(25+(S.pop-50)*1.2+(skill('int')-50)*.3,5,90))}
+function showCrossroads(ph){S.stage='cross';S.crossPh=ph;save();app.scrollTo(0,0);renderCross()}
+function renderCross(){
+  const C=cfg();const ph=S.crossPh||{title:'Fin de tu mandato'};const limit=ph.limit&&!S.reformed;const yrs=Math.floor(S.month/12);const f=S.title==='Presidenta';
+  const opts=[];
+  if(!limit)opts.push(['run','Presentarte otra vez a elecciones','La gente decide en las urnas si te quedas otro periodo.']);
+  if(limit&&!S.reformFailed)opts.push(['reform','Cambiar la Constitución para reelegirte',`El Congreso vota la reforma. Probabilidad de que pase: ${reformChance()}%. Si pasa, todavía tienes que ganar la elección.`]);
+  opts.push(['retire','Entregar el poder y retirarte','Terminas tu etapa con tu legado. Fin del juego.']);
+  opts.push(['autogolpe','Quedarte por la fuerza',`Disuelves el Congreso y suspendes las elecciones. Te vuelves ${f?'dictadora':'dictador'}. El mundo te sanciona y el pueblo se puede rebelar.`]);
+  app.innerHTML=`<section class="el"><div><div class="eyebrow">${C.name} · ${yrs} años en el poder</div><h2>${ph.title}</h2>
+    <p class="muted" style="margin:6px 0 0">${limit?(S.term===2?`Ya gobernaste dos ${C.id==='mx'?'sexenios':'periodos'}. La Constitución no te deja seguir.`:'Ya gobernaste más de lo que permite la Constitución.'):'Se acaba tu periodo.'} Tu popularidad: <b>${Math.round(S.pop)}%</b>.</p></div>
+    ${S.reformFailed?'<div class="fb">▼ El Congreso rechazó tu reforma. Te quedan dos caminos.</div>':''}
+    <div class="qcard"><div class="q">¿Qué haces?</div><div class="opts">${opts.map((o,i)=>`<button class="opt" data-act="cross" data-v="${o[0]}" style="animation-delay:${i*70}ms"><b>${o[1]}</b><span style="font-size:13.5px;line-height:1.35">${o[2]}</span></button>`).join('')}</div></div>
+    <p class="fine">Juego de ficción. No representa a ningún gobierno ni persona real.</p></section>`;
+}
+function act_cross(v){
+  if(v==='run'){S.stage='game';return startElection({at:S.month,kind:'reeleccion',title:cfg().id==='es'?'Elecciones generales':'Elección presidencial'})}
+  if(v==='retire')return endGame('retired');
+  if(v==='autogolpe')return becomeDictator();
+  if(v!=='reform')return;
+  const ch=reformChance();const pass=chance(ch);const yes=pass?Math.round(rnd(67,80)):Math.round(rnd(30,64));
+  openModal(`<div class="eyebrow">Votación en el Congreso</div><h3>Reforma para permitir la reelección</h3><p class="muted" style="margin:0">Necesitas dos terceras partes de los votos (67%). Probabilidad: ${ch}%</p>
+   <div class="racer"><div class="top"><span>A favor</span><span class="num mono" id="vy">0%</span></div><div class="bar"><i id="vb" style="width:0;background:var(--good);transition:width 1.6s cubic-bezier(.2,.8,.2,1)"></i></div></div>
+   <div id="vres" style="display:grid;gap:12px;justify-items:center;min-height:90px"></div>`);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{$('#vb').style.width=yes+'%';$('#vy').textContent=yes+'%'}));
+  setTimeout(()=>{if(pass){S.reformed=1;post('noticia','El Congreso aprueba la reforma: quien gobierna podrá reelegirse.','')}else{S.reformFailed=1;instantPop(-4);post('noticia','El Congreso rechaza la reforma para la reelección.','bad')}save();
+    const r=$('#vres');if(r)r.innerHTML=`<div class="stamp ${pass?'ok':''}" style="${pass?'color:var(--good);border-color:var(--good)':''}">${pass?'Aprobada':'Rechazada'}</div><button class="btn primary" data-act="reform-ok">${pass?'Ir a las elecciones →':'Volver →'}</button>`},REDUCED?50:1800);
+}
+function becomeDictator(){
+  closeModal();S.dict=1;S.dictStart=S.month;S.title0=S.title;S.title=S.title==='Presidenta'?'Dictadora':'Dictador';
+  S.loyal=Math.round(clamp(45+(skill('int')-50)*.3+(S.bars.seg-50)*.3,25,85));S.unrest=Math.round(clamp(35+(50-S.pop)*.6,10,85));S.sancExtra=0;S.lastCoup=S.month;
+  instantPop(-12);S.stage='game';S.speed=0;shopTab='regimen';view='home';
+  post('noticia',`Autogolpe: ${S.name||'el gobierno'} disuelve el Congreso y suspende las elecciones.`,'bad');post('gente','No puede ser. Esto ya es una dictadura.','bad');
+  post('aviso','Ahora mandas sin elecciones. Cuida dos cosas: el descontento de la gente y la lealtad del ejército. Si se te van, viene un golpe de Estado.','');
+  lastSnap=null;renderGame();app.scrollTo(0,0);overlay('Autogolpe',S.title+(S.name?' '+S.name:''),'Disuelves el Congreso. No habrá más elecciones.');save();
+}
+function freeElection(){S.stage='game';startElection({at:S.month,kind:'transicion',title:'Elecciones libres'})}
+function coupRisk(){return clamp(Math.max(0,S.unrest-35)*.3+Math.max(0,55-S.loyal)*.4,0,30)*(S.secret?.5:1)}
+function dictMonth(){
+  const grow=(50-S.pop)*.06+(S.secret?.4:0)+rnd(-.5,.8);
+  S.unrest=clamp(S.unrest+grow*(S.censor?.55:1),0,100);
+  S.loyal=clamp(S.loyal-.35-(S.money<=0?1.5:0)-(S.debt>S.pot0?.6:0),0,100);
+  if(S.month-S.dictStart>=240){endGame('eterno');return true}
+  if(S.month-(S.lastCoup||-99)>=5&&chance(coupRisk())){S.lastCoup=S.month;setSpeed(0,true);showEvent({id:S.unrest>=60&&chance(55)?'revuelta':'golpe',ctx:{}});return true}
+  return false;
+}
+function regimeCard(){const r=coupRisk();
+  return `<div class="k bars"><div class="rb" data-k="unrest"><div class="top"><span>Descontento del pueblo</span><b>${Math.round(S.unrest)}</b></div><div class="bar"><i style="width:${S.unrest}%;background:${colorFor(100-S.unrest)}"></i></div></div>
+   <div class="rb" data-k="loyal"><div class="top"><span>Lealtad del ejército</span><b>${Math.round(S.loyal)}</b></div><div class="bar"><i style="width:${S.loyal}%;background:${colorFor(S.loyal)}"></i></div></div>
+   <div class="tr" style="grid-column:1/-1;font-size:12.5px;color:${r>=12?'var(--bad)':r>=5?'var(--gold)':'var(--muted)'}">Riesgo de golpe de Estado: <b>${r>=12?'alto':r>=5?'medio':'bajo'}</b> (${Math.round(r)}% cada mes)</div></div>`}
+function dictDecor(){
+  let s=`<g transform="translate(320 104)"><rect x="-80" y="-13" width="160" height="26" rx="2" fill="#7a1d14" stroke="#e8ad3c" stroke-width="1.5"/><text x="0" y="5" text-anchor="middle" font-family="Bricolage Grotesque,sans-serif" font-weight="800" font-size="13" fill="#e8ad3c">¡VIVA ${S.title==='Dictadora'?'LA LÍDER':'EL LÍDER'}!</text></g>`;
+  for(let i=0;i<10;i++){const x=i<5?236+i*13:352+(i-5)*13;s+=`<g transform="translate(${x} 240)"><g><circle cy="-11" r="2.6" fill="#3d4a2f"/><rect x="-2.6" y="-9" width="5.2" height="9" rx="1" fill="#4a5d2f"/><line x1="2.6" y1="-7" x2="4.2" y2="-17" stroke="#222" stroke-width="1.2"/><animateTransform attributeName="transform" type="translate" values="0 0;0 -1.2;0 0" dur=".7s" begin="${(i%2)*.35}s" repeatCount="indefinite"/></g></g>`}
+  return s}
+const REG=[
+ {id:'bonos',name:'Bonos para los generales',cost:15,cd:3,d:'Dinero y ascensos para que el ejército siga contigo.',fx:{loyal:10}},
+ {id:'desfile',name:'Desfile y propaganda',cost:8,cd:3,d:'Desfiles, carteles con tu cara y la televisión del Estado hablando bien de ti.',fx:{pop:4,unrest:-5}},
+ {id:'presos',name:'Encarcelar a líderes de la oposición',cost:0,cd:6,d:'Quitas de en medio a quienes organizan las protestas. El mundo lo condena.',fx:{unrest:-12,loyal:-2,pop:-3,sanc:.5}},
+ {id:'expropiar',name:'Expropiar grandes empresas',cost:0,cd:18,d:'El gobierno se queda con bancos y empresas. Entra dinero, se va la inversión.',fx:{money:60,emp:-8,unrest:6,ideo:-4}},
+ {id:'imprimir',name:'Imprimir dinero',cost:0,cd:6,d:'Dinero rápido. Los precios suben y la gente lo nota.',fx:{money:35,pop:-4,emp:-3,unrest:3}},
+ {id:'fraude',name:'Elecciones arregladas',cost:10,cd:24,risk:65,d:'Una elección en la que solo puedes ganar tú. Si se descubre el fraude, todo empeora.',fx:{unrest:-10},fail:{unrest:15,pop:-6}},
+];
+function regChips(r){const f=r.fx,o=[];const c=(cl,t)=>o.push(`<span class="dc ${cl}">${t}</span>`);
+  if(f.money)c('g',`+${m$(f.money)}`);if(f.loyal)c(f.loyal>0?'g':'r',`${f.loyal>0?'+':'−'}${Math.abs(f.loyal)} lealtad del ejército`);if(f.unrest)c(f.unrest<0?'g':'r',`${f.unrest>0?'+':'−'}${Math.abs(f.unrest)} descontento`);
+  if(f.pop)c(f.pop>0?'g':'r',`${f.pop>0?'+':'−'}${Math.abs(f.pop)} popularidad`);for(const k in BARS)if(f[k])c(f[k]>0?'g':'r',`${f[k]>0?'+':'−'}${Math.abs(f[k])} ${BARS[k]}`);if(f.sanc)c('r','Más sanciones');if(r.risk)c('n',`Sale bien: ${r.risk}%`);return o.join('')}
+function regimeShop(){
+  const cdl=(id,cd)=>S.cd['r_'+id]===undefined?0:Math.max(0,cd-(S.month-S.cd['r_'+id]));
+  const tog=[['censor','Censurar la prensa y las redes',.8,'El descontento crece mucho más lento. Pero el mundo te sanciona y la gente ya no se entera de nada bueno.'],['secret','Policía secreta',1.5,'Los golpes de Estado se vuelven la mitad de probables. El miedo hace crecer un poco el descontento.']];
+  return `<div class="note" style="font-size:13px">Sin elecciones, lo que importa es que el pueblo no se rebele y que el ejército siga contigo. Si alguno de los dos falla, viene un golpe de Estado.</div>`+
+   tog.map(([k,n,c,d])=>{const on=!!S[k];return `<div class="buy ${on?'on':''}"><span class="ic" style="font-family:var(--f-display);font-weight:800;color:${on?'var(--good)':'var(--muted)'}">${on?'ON':'OFF'}</span><h4>${n}</h4><div class="d">${d}</div><div class="act"><span class="price">${m$(c,false,1)}/mes</span><button class="btn ${on?'danger':''}" data-act="regtog" data-id="${k}">${on?'Quitar':'Activar'}</button></div></div>`}).join('')+
+   REG.map(r=>{const w=cdl(r.id,r.cd);return `<div class="buy"><span class="ic" style="font-family:var(--f-display);font-weight:800;color:var(--seal)">★</span><h4>${r.name}</h4><div class="d">${r.d}</div>
+    <div class="act">${w?`<span class="need">Otra vez en ${w} ${w===1?'mes':'meses'}</span>`:`${r.cost?`<span class="price">${m$(r.cost)}</span>`:''}<button class="btn" data-act="regbuy" data-id="${r.id}" ${r.cost?`data-cost="${r.cost}"`:''}>Hacerlo</button>`}</div>
+    <div class="fx">${regChips(r)}</div></div>`}).join('')+
+   `<div class="catl">Salidas</div>
+    <div class="buy"><span class="ic" style="font-family:var(--f-display);font-weight:800;color:var(--good)">✓</span><h4>Convocar elecciones libres</h4><div class="d">Devuelves la democracia. Si ganas, sigues como gobierno legítimo; si pierdes, entregas el poder.</div><div class="act"><button class="btn" data-act="freeel">Convocar</button></div></div>
+    <div class="buy"><span class="ic" style="font-family:var(--f-display);font-weight:800;color:var(--bad)">✈</span><h4>Huir del país</h4><div class="d">Te vas antes de que te atrapen. Fin del juego.</div><div class="act"><button class="btn danger" data-act="exile">Huir</button></div></div>`;
+}
+function act_regbuy(id){const r=REG.find(x=>x.id===id);if(r.cost&&S.money<r.cost)return toast('No te alcanza.','bad');if(r.cost)spendMoney(r.cost);S.cd['r_'+id]=S.month;
+  const ok=!r.risk||chance(r.risk);applyFx(ok?r.fx:r.fail);toast(ok?`Hecho: ${r.name}`:`Salió mal: ${r.name}`,ok?'good':'bad');
+  post('noticia',ok?`El régimen anuncia: ${r.name.toLowerCase()}.`:'Se descubre el fraude electoral. Hay furia en las calles.',ok?'':'bad');renderShop();refresh()}
+function act_regtog(k){S[k]=!S[k];toast(S[k]?'Activado':'Quitado',S[k]?'good':'');renderShop();refresh()}
+function dictPosts(){
+  const o=[];
+  if(S.censor&&chance(50))return post('gente','[Publicación eliminada por el gobierno]','bad');
+  if(S.unrest>=60)o.push(['bad','Ya no aguantamos más. Mañana todos a la plaza.']);
+  if(S.loyal<40)o.push(['bad','Dicen que en los cuarteles hay generales muy molestos...']);
+  if(S.pop>50)o.push(['good','Con mano dura por fin hay orden. A mí no me molesta.']);
+  if(S.sancExtra>=1)o.push(['bad','Con tantas sanciones ya no llegan medicinas ni refacciones.']);
+  o.push(['','Mejor no opino. Nunca se sabe quién lee esto.']);
+  const x=pick(o);post('gente',x[1],x[0]);
+}
+EVENTS.push(
+ {id:'golpe',cond:()=>false,title:'¡Intento de golpe de Estado!',text:()=>`Un grupo de generales rodea ${({mx:'el Palacio Nacional',us:'la Casa Blanca',es:'La Moncloa'})[cfg().id]} con tanques y exige tu renuncia. Lealtad de tu ejército: ${Math.round(S.loyal)} de 100.`,opts:[
+  O('Aplastarlo con las tropas leales',{unrest:-8,loyal:-4,pop:-3},'Los golpistas se rinden al amanecer y terminan presos. El país queda en silencio.',{risk:()=>S.loyal+10,fail:{end:'coup'},failR:'Las tropas se pasan del lado de los golpistas. Te sacan del palacio.'}),
+  O('Comprar a los generales',{money:-25,loyal:8},'Ascensos y dinero. Los tanques regresan a sus cuarteles.',{risk:()=>S.loyal+25,fail:{money:-25,end:'coup'},failR:'Se quedan con el dinero y aun así te derrocan.'}),
+  O('Huir del país',{end:'exile'},'Sales de noche en un avión con lo que cabe en las maletas.')]},
+ {id:'revuelta',cond:()=>false,title:'Levantamiento en las calles',text:'Cientos de miles de personas marchan hacia el palacio. Piden que te vayas y que haya elecciones libres.',opts:[
+  O('Mandar al ejército a dispersarlos',{unrest:-15,pop:-6,sanc:.5,loyal:-3},'Las calles quedan vacías y hay cientos de detenidos. El mundo entero lo condena.',{risk:()=>S.loyal,fail:{end:'coup'},failR:'Los soldados se niegan a avanzar contra la gente. Los generales te piden la renuncia.'}),
+  O('Hacer concesiones',{unrest:-10,loyal:-5,money:-15},'Liberas presos y bajas precios. Ganas tiempo, pero los duros del ejército te ven débil.'),
+  O('Convocar elecciones libres',{end:'free'},'Anuncias elecciones libres en cadena nacional.')]},
+);
+
 /* ================= app: encabezado y barra de abajo ================= */
 let view='home', feedSeen='';
 const SVGI=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -2181,6 +2305,12 @@ document.addEventListener('click',e=>{
     case 'repay':act_repay(d.v==='all'?'all':+d.v);break;
     case 'gopay':shopTab='deuda';renderShop();setView('shop');break;
     case 'view':setView(d.v);break;
+    case 'cross':act_cross(d.v);break;
+    case 'reform-ok':closeModal();if(S.reformed)act_cross('run');else renderCross();break;
+    case 'regbuy':act_regbuy(d.id);break;
+    case 'regtog':act_regtog(d.id);break;
+    case 'freeel':freeElection();break;
+    case 'exile':endGame('exile');break;
     case 'state':act_state(d.id);break;
     case 'stoff':act_stoff(d.id);break;
     case 'closemodal':closeModal();refresh();break;
@@ -2200,7 +2330,9 @@ function resume(){
     S.stage='camp';return renderCamp()}
   if(S.stage==='cabinet')return renderCabinet();
   if(S.stage==='end')return endGame(S.endKind);
-  if(S.stage==='election')return startElection(cfg().phases[S.phaseIdx]);
+  if(S.midDone==null)S.midDone=cfg().id==='mx'&&S.term===1&&S.phaseIdx>=1?1:0;
+  if(S.stage==='cross')return renderCross();
+  if(S.stage==='election')return startElection(S.elPh||curPhase()||{at:S.month,kind:'reeleccion',title:'Elección presidencial'});
   S.stage='game';renderGame();
 }
 function start(data){if(data&&data.S){S=data.S;S.speed=0;resume();return}renderIntro()}
