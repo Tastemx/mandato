@@ -876,6 +876,7 @@ function applyFx(fx,ctx){
   if(fx.rate)S.rateExtra+=fx.rate;
   if(fx.stateOff&&S.state[fx.stateOff]){S.state[fx.stateOff].on=0;S.state[fx.stateOff].off=S.month}
   if(fx.unrest)S.unrest=clamp((S.unrest||0)+fx.unrest,0,100);if(fx.loyal)S.loyal=clamp((S.loyal||0)+fx.loyal,0,100);if(fx.sanc)S.sancExtra=(S.sancExtra||0)+fx.sanc;if(fx.end)S.pendingEnd=fx.end;
+  if(fx.ww&&S.ww){if(fx.ww==='n'){S.ww.side=null;S.gdp*=.995}else{S.ww.side=fx.ww;instantPop(2);post('noticia',`${myName()} entra a la guerra mundial con el bando de ${cname(S.ww[fx.ww==='a'?'A':'B'])}.`,'')}mapPaint()}
   if(fx.war){const id=fx.war==='@nid'?ctx.nid:fx.war;if(fx.weaken)S.world.n[id].mil*=1-fx.weaken;startWar(id,true)}
 }
 // si no alcanza, el resto se vuelve deuda automática
@@ -1025,7 +1026,7 @@ function leanTag(v){return v<-.15?'<span class="tag">Izquierda</span>':v>.15?'<s
 
 /* ================= pantallas ================= */
 const app=$('#app');
-const VERSION=14;
+const VERSION=15;
 let ADMIN=(()=>{try{return localStorage.getItem('mandato-admin')==='1'}catch(e){return false}})(), sealTaps=[];
 function setAdmin(v){ADMIN=v;try{v?localStorage.setItem('mandato-admin','1'):localStorage.removeItem('mandato-admin')}catch(e){}const y=app.scrollTop;renderIntro();$('.intro')?.classList.add('still');app.scrollTo(0,y)}
 const MODEICON={
@@ -1071,7 +1072,7 @@ function renderIntro(){
    <div class="howto">${(camp?[['Elige partido y equipo','Tres partidos inventados. Con 100 estrellas contratas a tu equipo de campaña.'],['Gasta en la calle','Mítines por región, anuncios, apoyos. Si se acaba el dinero, recauda.'],['Promete con cuidado','Las promesas dan votos. Si ganas, tendrás que cumplirlas.'],['Gana tres veces','La interna de tu partido, los debates y la elección.']]:[['Arma tu equipo','100 estrellas para tres cargos. Los mejores cuestan 50: no alcanza para todos.'],['Gasta cuando quieras','Todo el dinero está disponible desde el día uno. Construye, lanza programas, sube o baja impuestos.'],['Cuida la deuda','Si te quedas sin dinero puedes pedir prestado. Pero la deuda enoja a la gente.'],['Gana la elección','El tiempo corre. Pausa cuando quieras. Necesitas más de 50% de votos.']]).map((s,i)=>`<div class="step"><b>Paso ${i+1}</b><h4>${s[0]}</h4><p>${s[1]}</p></div>`).join('')}
    </div>
    <p class="fine">Juego de ficción. Los personajes, partidos y sucesos son inventados y las cifras están simplificadas. No representa a ningún gobierno, partido ni persona real.</p>
-   <p class="fine" style="opacity:.7">Versión ${VERSION}: mapa mundial real, ciudad que crece, dictadura y guerras.</p>
+   <p class="fine" style="opacity:.7">Versión ${VERSION}: guerras mundiales, mapa mundial real, ciudad que crece y dictadura.</p>
   </section>`;
 }
 function renderCabinet(){
@@ -1356,7 +1357,7 @@ function optChips(o){const fx=o.fx||{};const out=[];const ch=(c,t)=>out.push(`<s
   if(fx.rate)ch('r','Intereses más caros');
   if(fx.stateOff)ch('n','Se cancela la medida');
   if(fx.unrest)ch(fx.unrest<0?'g':'r',`${fx.unrest>0?'+':'−'}${Math.abs(fx.unrest)} descontento`);if(fx.loyal)ch(fx.loyal>0?'g':'r',`${fx.loyal>0?'+':'−'}${Math.abs(fx.loyal)} lealtad del ejército`);if(fx.sanc)ch('r','Más sanciones');
-  if(fx.war)ch('n','Empieza la guerra');if(fx.weaken)ch('g','El enemigo llega 30% más débil');
+  if(fx.war)ch('n','Empieza la guerra');if(o.wwInfo&&S.ww){const s=o.wwInfo;ch('n',`Poder combinado: ${Math.round(wwPower(s,true))} contra ${Math.round(wwPower(s==='a'?'b':'a',false))}`);ch('n',`Probabilidad de ganar: ${wwOdds(s)}%`);ch('g','Si ganan, sumas países del bando perdedor');ch('r','Si pierden, pagas y puedes perder territorio')}if(fx.ww==='n')ch('n','No ganas ni pierdes territorio');if(fx.weaken)ch('g','El enemigo llega 30% más débil');
   if(fx.end)ch('r',fx.end==='free'?'Vas a elecciones libres':'Se acaba tu gobierno');if(o.fail&&o.fail.end==='coup')ch('r','Si sale mal, te derrocan');
   if(o.dep)ch('n',`Depende de ${DEPN[o.dep]} ${starsHTML(S.cabinet[o.dep].st)}`);
   if(o.risk)ch('n',typeof o.risk==='function'?`Sale bien: ${Math.round(clamp(o.risk(),1,99))}%`:'Arriesgado');if(fx.fire)ch('n','Eliges reemplazo');
@@ -2397,9 +2398,9 @@ const gdpShort=v=>gdpFmt(v).replace(' billones',' B').replace(' mil millones',' 
 function myPower(def){W();let p=MILBASE[cfg().id];for(const m of MIL){const c=S.army[m.id]||0;p+=c*m.pow;if(def&&m.def)p+=c*m.def}return Math.round(p*S.milHP)}
 function warPowers(id,def){const c=S.world.c[id];const df=distF(id);return def?{my:myPower(true)*1.2,th:c.mil*df}:{my:myPower(false)*df,th:c.mil*1.15}}
 function warOdds(id,def){const {my,th}=warPowers(id,def);return Math.round(clamp(50+(my-th)/(my+th)*120,3,97))}
-function warPop(){if(!S.world||!S.world.wars)return 0;return -S.world.wars.reduce((s,w)=>s+2.5+(S.month-w.m>12?2:0),0)}
+function warPop(){if(!S.world||!S.world.wars)return 0;return -S.world.wars.reduce((s,w)=>s+2.5+(S.month-w.m>12?2:0),0)-(S.ww&&S.ww.side?3:0)}
 function worldMoney(){if(!S.world||S.world.v!==2)return {mil:0,war:0,terr:0};let mil=0;for(const m of MIL)mil+=(S.army[m.id]||0)*m.up;
-  const war=S.world.wars.reduce((s,w)=>s+2+S.world.c[w.id].mil*.03,0);
+  const war=S.world.wars.reduce((s,w)=>s+2+S.world.c[w.id].mil*.03,0)+(S.ww&&S.ww.side?4:0);
   const terr=(S.terr||[]).reduce((s,x)=>{const d=CDT[x.id];if(!d)return s;return s+(poor(x.id)&&S.month-x.m<24?-usd2u(d.pop*.05+.5):usd2u(d.gdp*.002))},0);
   return {mil,war,terr}}
 function annexOne(id){const c=S.world.c[id];if(!c||c.own)return;c.own=1;c.pact=0;const d=CDT[id];
@@ -2429,13 +2430,15 @@ function worldMonth(){
   W();
   for(const id in S.world.c){const c=S.world.c[id];if(!c.own)c.gdp*=Math.pow(1+(GROW[id]||(poor(id)?3.5:2))/100,1/12)}
   const wars=S.world.wars.length;
-  const g=(.1+(S.bars.emp-50)*.006+(avgBars()-50)*.004-wars*.15-(S.dict?.08:0)-(S.debt>S.pot0?.05:0))/100;
+  const g=(.1+(S.bars.emp-50)*.006+(avgBars()-50)*.004-wars*.15-(S.ww?.12:0)-(S.dict?.08:0)-(S.debt>S.pot0?.05:0))/100;
   const before=myRank();S.gdp*=1+g;const after=myRank();
   if(after<before){const passed=rankList()[after];post('noticia',`¡${myName()} supera a ${passed.name}! Ahora es la economía #${after} del mundo.`,'good');toast(`Subiste al #${after} del ranking mundial`,'good')}
   else if(after>before)post('noticia',`${rankList()[after-2].name} nos supera. Bajamos al #${after} del ranking mundial.`,'bad');
   if(S.month%12===0)S.rankY=after;
   S.milHP=Math.min(1,S.milHP+.01);
   for(const id in S.world.c){const c=S.world.c[id];if(!c.own&&c.att<0)c.mil+=.15}
+  if(S.ww){if(wwMonth())return true}
+  else if(S.month>=18&&S.month-(S.wwLast==null?-999:S.wwLast)>=96&&chance(clamp(1.2+S.terr.length*.3+S.world.wars.length*.6,0,5))){if(wwStart())return true}
   for(const w of S.world.wars.slice()){const c=S.world.c[w.id];const {my,th}=warPowers(w.id,w.def);
     const r=(my*rnd(.7,1.3)-th*rnd(.7,1.3))/(my+th);w.prog=clamp(w.prog+r*35,-100,100);
     S.milHP=Math.max(.4,S.milHP-.02*th/(my+th));c.mil=Math.max(1,c.mil*(1-.04*my/(my+th)));
@@ -2454,10 +2457,68 @@ EVENTS.push({id:'invasion',cond:()=>false,title:ctx=>`¡${cname(ctx.nid)} nos de
   O('Pedir ayuda a otros países',{war:'@nid',weaken:.3},'Tus aliados mandan armas y sanciones. El enemigo llega más débil.',{dep:'ext',fail:{war:'@nid'},failR:'Nadie quiere meterse. Peleas solo.'}),
   O('Pagar para evitar la guerra',{money:-30,pop:-4},'Pagas lo que piden. La gente lo ve como una humillación.')]});
 
+
+/* --- guerra mundial --- */
+function wwPower(side,withMe){const w=S.ww;let p=0;for(const id of w[side]){const c=S.world.c[id];if(c&&!c.own)p+=c.mil}if(withMe||w.side===side)p+=myPower();return p}
+function wwOdds(side){const mine=wwPower(side,true),other=wwPower(side==='a'?'b':'a',false);return Math.round(clamp(50+(mine-other)/(mine+other)*120,3,97))}
+function wwStart(){
+  if(!window.d3)return false;const ids=Object.keys(S.world.c).filter(id=>!S.world.c[id].own&&CENT[id]);
+  const strong=ids.filter(id=>CDT[id].mil>=45);if(strong.length<2)return false;
+  const A=pick(strong);const far=strong.filter(id=>id!==A&&d3.geoDistance(CENT[id],CENT[A])>.7);const B=pick(far.length?far:strong.filter(id=>id!==A));
+  const a=[A],b=[B];let pa=S.world.c[A].mil,pb=S.world.c[B].mil;
+  const cand=ids.filter(id=>id!==A&&id!==B&&CDT[id].mil>=8&&!chance(30)).sort((x,y)=>S.world.c[y].mil-S.world.c[x].mil);
+  for(const id of cand){const m=S.world.c[id].mil;const closer=d3.geoDistance(CENT[id],CENT[A])<d3.geoDistance(CENT[id],CENT[B])?'a':'b';const weaker=pa<pb?'a':'b';
+    const s=(closer===weaker||Math.abs(pa-pb)/(pa+pb)<.08)?closer:weaker;if(s==='a'){a.push(id);pa+=m}else{b.push(id);pb+=m}}
+  S.ww={A,B,a,b,side:null,m:S.month,prog:0};S.wwLast=S.month;
+  post('noticia',`¡Guerra mundial! ${cname(A)} y ${cname(B)} encabezan dos alianzas.`,'bad');
+  setSpeed(0,true);showEvent({id:'ww',ctx:{}});S.nextEvent=Math.max(S.nextEvent,S.month+3);mapPaint();return true;
+}
+function wwMonth(){
+  const w=S.ww;const pa=wwPower('a'),pb=wwPower('b');
+  w.prog=clamp(w.prog+(pa-pb)/(pa+pb)*18*rnd(.5,1.5)+rnd(-6,6),-100,100);
+  for(const s of ['a','b'])for(const id of w[s]){const c=S.world.c[id];if(c&&!c.own)c.mil=Math.max(1,c.mil*.995)}
+  if(w.side)S.milHP=Math.max(.4,S.milHP-.01);
+  const months=S.month-w.m;
+  if(w.prog>=100||w.prog<=-100||months>=30){wwEnd(Math.abs(w.prog)<20?null:w.prog>0?'a':'b');return true}
+  return false;
+}
+function wwEnd(win){
+  const w=S.ww;S.ww=null;
+  if(!win){post('noticia','La guerra mundial termina en un armisticio. Nadie gana.','');toast('Armisticio: termina la guerra mundial','');overlay('Armisticio','Guerra mundial','Nadie gana');mapPaint();return}
+  const lose=win==='a'?'b':'a';const wl=cname(w[win==='a'?'A':'B']);
+  if(!w.side){post('noticia',`Termina la guerra mundial. Gana el bando de ${wl}. ${myName()} se mantuvo neutral.`,'');toast(`Ganó el bando de ${wl}`,'');S.gdp*=.98}
+  else if(w.side===win){
+    const my=CENT[myId()];const prize=w[lose].filter(id=>S.world.c[id]&&!S.world.c[id].own).sort((x,y)=>(my&&CENT[x]&&CENT[y]?d3.geoDistance(my,CENT[x])-d3.geoDistance(my,CENT[y]):0)).slice(0,2);
+    for(const id of prize)annex(id,'war');for(const id of w[win])if(S.world.c[id])S.world.c[id].att=Math.max(S.world.c[id].att,1);
+    instantPop(6);confetti(160);toast('¡Tu bando ganó la guerra mundial!','good');overlay('¡Victoria mundial!',`Bando de ${wl}`,prize.length?`Se unen a tu país: ${prize.map(cname).join(' y ')}`:'Tu bando ganó');
+    post('noticia',`¡Gana el bando de ${wl}! ${prize.length?prize.map(cname).join(' y ')+' pasan a ser parte de '+myName()+'.':''}`,'good')}
+  else{
+    const pay=Math.min(S.money,S.pot0*.25);S.money-=pay;let lostTxt='';
+    if(S.terr.length){const lost=S.terr.pop();S.world.c[lost.id].own=0;S.gdp-=S.world.c[lost.id].gdp;S.people-=CDT[lost.id].pop;lostTxt=` y ${cname(lost.id)} vuelve a ser independiente`}
+    instantPop(-10);S.milHP=Math.max(.4,S.milHP-.2);for(const id of w[win])if(S.world.c[id])S.world.c[id].att=-1;
+    toast('Tu bando perdió la guerra mundial','bad');overlay('Derrota mundial',`Bando de ${cname(w[lose==='a'?'A':'B'])}`,`Pagas ${m$(pay)}${lostTxt}`);
+    post('noticia',`Pierde nuestro bando en la guerra mundial. ${myName()} paga ${m$(pay)} de reparaciones${lostTxt}.`,'bad')}
+  mapPaint();
+}
+function wwCard(){
+  const w=S.ww;if(!w)return '';const pa=wwPower('a'),pb=wwPower('b');const fl=l=>l.slice(0,8).map(id=>flagE(id)).join(' ')+(l.length>8?` +${l.length-8}`:'');
+  const side=s=>`<div style="display:grid;gap:4px"><div style="display:flex;justify-content:space-between;gap:8px"><b>${s==='a'?'🟥':'🟦'} Bando de ${esc(cname(w[s==='a'?'A':'B']))}${w.side===s?' · <span style="color:var(--gold)">tú</span>':''}</b><span class="mono" style="font-size:12px">poder ${Math.round(s==='a'?pa:pb)}</span></div><div style="font-size:15px;line-height:1.4">${fl(w[s])}</div></div>`;
+  return `<div class="card" style="display:grid;gap:10px;border-color:var(--bad)"><div class="card-h" style="margin:0"><h3>🌍 Guerra mundial</h3><span class="muted" style="font-size:12px">${S.month-w.m} meses</span></div>
+   ${side('a')}${side('b')}
+   <div class="front" style="background:linear-gradient(90deg,#d0533e,var(--panel) 50%,#4f86d6)"><i style="left:${50-w.prog/2}%"></i></div><div class="hint" style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted)"><span>Gana ${esc(cname(w.A))}</span><span>Gana ${esc(cname(w.B))}</span></div>
+   ${w.side?`<button class="btn" data-act="wwleave" style="justify-self:start;padding:6px 12px;font-size:13px">Salirte de la guerra</button>`:`<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="wwjoin" data-v="a" style="padding:6px 12px;font-size:13px">Unirte a ${esc(cname(w.A))} (${wwOdds('a')}%)</button><button class="btn" data-act="wwjoin" data-v="b" style="padding:6px 12px;font-size:13px">Unirte a ${esc(cname(w.B))} (${wwOdds('b')}%)</button></div><div class="hint" style="font-size:12px;color:var(--muted)">Eres neutral. El porcentaje es tu probabilidad de ganar si te unes.</div>`}</div>`;
+}
+EVENTS.push({id:'ww',cond:()=>false,title:'¡Estalla una guerra mundial!',
+  text:()=>{const w=S.ww;if(!w)return '';return `${cname(w.A)} y ${cname(w.B)} encabezan dos alianzas: ${w.a.length} países van con ${cname(w.A)} y ${w.b.length} con ${cname(w.B)}. Ya no cuenta solo tu ejército: cuenta el poder de todo tu bando. El mundo espera qué hace ${myName()}.`},
+  get opts(){const w=S.ww;if(!w)return [O('Seguir',{},'')];return [
+    O(`Unirte al bando de ${cname(w.A)}`,{ww:'a'},'Tu país entra a la guerra junto a sus nuevos aliados.',{wwInfo:'a'}),
+    O(`Unirte al bando de ${cname(w.B)}`,{ww:'b'},'Tu país entra a la guerra junto a sus nuevos aliados.',{wwInfo:'b'}),
+    O('Quedarte neutral',{ww:'n'},'Te quedas fuera. Tu economía sufre un poco, pero no arriesgas nada.')]}});
+
 /* --- mapa --- */
 let MAPZ=null, mapSel=null;
 function mapColor(id){const my=myId();if(id===my)return '#f2bd4b';const c=S.world.c[id];if(!c)return '#2a3a52';
-  if(c.own)return '#d39a2c';if(S.world.wars.some(w=>w.id===id))return '#e3654f';if(c.pact)return '#2f8f6a';if(c.att<0)return '#7d3a35';if(poor(id))return '#5c6a4a';return '#3b4d68'}
+  if(c.own)return '#d39a2c';if(S.world.wars.some(w=>w.id===id))return '#e3654f';if(S.ww){if(S.ww.a.includes(id))return id===S.ww.A?'#d0533e':'#9c4636';if(S.ww.b.includes(id))return id===S.ww.B?'#4f86d6':'#3a5f96'}if(c.pact)return '#2f8f6a';if(c.att<0)return '#7d3a35';if(poor(id))return '#5c6a4a';return '#3b4d68'}
 function buildMap(){
   const box=$('#wmapbox');if(!box||box.dataset.built)return;const F=mapData();
   if(!F){box.innerHTML='<p class="muted" style="padding:20px;text-align:center">No se pudo cargar el mapa. Revisa tu conexión a internet y vuelve a abrir el juego.</p>';return}
@@ -2490,9 +2551,9 @@ function renderWorld(){
   if(!$('#wrank')){el.innerHTML=`<div class="card"><div class="card-h"><h3>Mapa del mundo</h3><span class="muted" style="font-size:12px">Toca un país para ir hasta allá</span></div>
      <div class="mapwrap"><div id="wmapbox"></div><div class="mapbtns"><button data-act="mapz" data-v="in" aria-label="Acercar">+</button><button data-act="mapz" data-v="out" aria-label="Alejar">−</button><button data-act="mapz" data-v="home" aria-label="Ir a mi país">⌂</button></div></div>
      <div class="legend">${[['#f2bd4b','Tu país'],['#d39a2c','Conquistado o unido'],['#e3654f','En guerra'],['#2f8f6a','Pacto'],['#7d3a35','Hostil'],['#5c6a4a','Economía en apuros'],['#3b4d68','Neutral']].map(([c,l])=>`<span><i style="background:${c}"></i>${l}</span>`).join('')}</div>
-     <div id="wsel" class="fine" style="margin-top:8px">Pellizca o usa + y − para acercarte. Arrastra para moverte.</div>
+     <div class="legend" id="wwleg"></div><div id="wsel" class="fine" style="margin-top:8px">Pellizca o usa + y − para acercarte. Arrastra para moverte.</div>
      <p class="fine" style="margin-top:6px">Países reales con cifras aproximadas. Las guerras, uniones y conquistas son ficción del juego.</p></div>
-    <div id="wwars" style="display:grid;gap:12px"></div><div class="card" id="wrank"></div>`}
+    <div id="wwcard"></div><div id="wwars" style="display:grid;gap:12px"></div><div class="card" id="wrank"></div>`}
   const list=rankList();const r=list.findIndex(x=>x.me)+1;const d=S.rank0-r;const dy=S.rankY-r;
   const show=list.slice(0,10);if(r>10)show.push(list[r-1]);
   const row=x=>{const i=list.indexOf(x)+1;return `<div class="rrow ${x.me?'me':''}"><span class="n">${i}</span><span>${flagE(x.id)} ${esc(x.name)}${x.me?' (tú)':''}</span><span class="g">${gdpFmt(x.gdp)}</span><span>${x.me&&dy>0?'<span class="up">▲</span>':x.me&&dy<0?'<span class="down">▼</span>':''}</span></div>`};
@@ -2500,6 +2561,7 @@ function renderWorld(){
     <div class="stat3"><div><small>Economía</small><b>${gdpShort(S.gdp)}</b></div><div><small>Población</small><b>${Math.round(S.people)} M</b></div><div><small>Poder militar</small><b>${myPower()}</b></div></div>
     <div class="stat3"><div><small>Países sumados</small><b>${S.terr.length}</b></div><div><small>Guerras</small><b>${S.world.wars.length}</b></div><div><small>Rivales</small><b style="font-size:12px">${S.world.rivals.filter(id=>!S.world.c[id].own).map(id=>flagE(id)||cname(id)).join(' ')||'—'}</b></div></div>
     <div class="rlist">${show.map((x,i)=>(i===10?'<div class="rrow" style="justify-content:center;color:var(--muted)"><span></span><span>· · ·</span></div>':'')+row(x)).join('')}</div><p class="fine" style="margin-top:8px">PIB aproximado en dólares. Crece si mejoras el empleo y el país; baja con guerras, deuda alta o dictadura. Si sumas países, sumas su economía.</p>`;
+  if($('#wwcard'))$('#wwcard').innerHTML=wwCard();if($('#wwleg'))$('#wwleg').innerHTML=S.ww?`<span><i style="background:#d0533e"></i>Bando de ${esc(cname(S.ww.A))}</span><span><i style="background:#4f86d6"></i>Bando de ${esc(cname(S.ww.B))}</span>`:'';
   $('#wwars').innerHTML=S.world.wars.map(w=>`<div class="card lvl"><div class="top"><b>Guerra contra ${flagE(w.id)} ${esc(cname(w.id))}</b><span class="muted" style="font-size:12px">${S.month-w.m} meses</span></div>
     <div class="front"><i style="left:${50+w.prog/2}%"></i></div><div class="hint" style="display:flex;justify-content:space-between"><span>Pierdes</span><span>Tu poder ${Math.round(warPowers(w.id,w.def).my)} vs ${Math.round(warPowers(w.id,w.def).th)}</span><span>Ganas</span></div>
     <button class="btn" data-act="npeace" data-id="${w.id}" style="justify-self:start;padding:6px 12px;font-size:13px">Pedir la paz</button></div>`).join('');
@@ -2599,6 +2661,8 @@ document.addEventListener('click',e=>{
     case 'gopay':shopTab='deuda';renderShop();setView('shop');break;
     case 'view':setView(d.v);break;
     case 'nation':e.preventDefault();showNation(d.id);break;
+    case 'wwjoin':if(S.ww){S.ww.side=d.v;instantPop(2);post('noticia',`${myName()} entra a la guerra mundial con el bando de ${cname(S.ww[d.v==='a'?'A':'B'])}.`,'');toast('Te uniste a un bando','good');mapPaint();refresh()}break;
+    case 'wwleave':if(S.ww&&S.ww.side){const lft=S.ww.side;S.ww.side=null;instantPop(-4);for(const id of S.ww[lft])if(S.world.c[id])S.world.c[id].att=Math.min(S.world.c[id].att,0);post('noticia',`${myName()} abandona a sus aliados en la guerra mundial.`,'bad');toast('Saliste de la guerra mundial','bad');mapPaint();refresh()}break;
     case 'mapz':if(d.v==='home'){mapSel=null;mapPaint();zoomTo(myId(),2.2)}else mapZoomBy(d.v==='in'?1.8:1/1.8);break;
     case 'nunion':act_union(d.id);break;
     case 'npact':act_pact(d.id);break;
